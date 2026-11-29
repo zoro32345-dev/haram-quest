@@ -472,3 +472,12 @@ revoke all on public.hq_photo from anon, authenticated;
 -- hq_write_letter / hq_delete_letter / hq_letters_parent (부모 PIN 필요)
 -- hq_add_task : 제목에 단어·voca·word 가 있으면 XP·코인 1.5배 (30분 → 90 XP, 22코인)
 -- 실제 SQL은 마이그레이션 haram_quest_letters_growth, haram_quest_word_bonus 참고
+
+-- ───────── 🐂 황소 도전 (2026-11-29 추가) ─────────
+-- hq_bull_state : 목표 날짜(D-day), 시작일, 진단 결과(영역별 시작 레벨)
+-- hq_bull_log   : 문제 하나 풀 때마다 (pid, 영역, 레벨, 정답 여부, 힌트, 모드 daily/review/diag/mock/free)
+-- hq_bull_day   : 하루 미션 보상 기록 (하루 한 번)  / hq_bull_mock : 모의고사 결과
+-- hq_bull_gen   : Gemini가 만든 문제(만든 뒤 다시 풀어 답이 같은 것만), 신고하면 reported
+-- 함수: hq_bull_get, hq_bull_answer, hq_bull_set_diag, hq_bull_set_target(부모), hq_bull_finish, hq_bull_mock_submit, hq_bull_report
+-- 보상: 정답 L1 10·L2 15·L3 20·L4 30 XP(힌트 절반) + 완주 50, 하루 최대 500 XP / 모의고사 점수×2+50 XP (3일에 한 번)
+-- 실제 SQL은 마이그레이션 haram_quest_bull 참고. 문제은행은 bull/*.json → node build-bull.js → bull-data.js

@@ -93,10 +93,105 @@ const MSG: Record<string, string> = {
   format: "AI 채점 결과를 읽지 못했어요. 다시 채점해 주세요.",
 };
 
+/* ───────── 황소 도전: 새 문제 만들기 ─────────
+   1) Gemini가 문제를 만들고  2) 정답을 가린 채 다시 풀게 해서  3) 두 답이 같은 문제만 저장 */
+const AREAS: Record<string, string> = {
+  num: "수와 연산 (큰 수, 곱셈·나눗셈 심화, 나머지·배수·약수 기초, 복면산, 숫자 카드로 수 만들기)",
+  pattern: "규칙과 수열 (계차수열, 도형·바둑돌 배열 규칙, N번째 구하기, 수 배열표)",
+  geo: "도형과 측정 (각도·시계 각, 다각형 각의 합, 크고 작은 도형 세기, 둘레와 넓이, 쌓기나무, 주사위·전개도) — 그림 없이 글로만 풀 수 있게",
+  count: "경우의 수 (줄 세우기, 대표 뽑기, 숫자 카드, 최단 경로, 리그전 경기 수, 돈 지불 방법, 조건 있는 세기)",
+  logic: "논리와 퍼즐 (참말·거짓말, 순위 정하기, 조건표, 마방진, 저울, 홀짝, 비둘기집 기초)",
+  word: "문장제 (합과 차, 나이, 과부족, 시간, 속력 기초, 평균, 나무 심기, 일의 양, 거꾸로 풀기, 닭과 토끼)",
+};
+const LEVELS: Record<number, string> = {
+  1: "L1 교과 심화: 4학년 최상위 문제집의 어려운 문제 수준",
+  2: "L2 응용 심화: 여러 단계를 거치는 심화 문제집 상위 수준",
+  3: "L3 사고력: 영재원 1차·사고력 경시 기초 수준, 아이디어가 필요한 문제",
+  4: "L4 황소 실전: 4학년 상위 1~3%가 풀 수 있는 다단계 추론 고난도",
+};
+function genPrompt(area: string, level: number, n: number, avoid: string[]) {
+  return `너는 한국 초등 4학년 고난도 사고력 수학(황소 수학학원 입학 레벨테스트 대비) 문제를 새로 만드는 출제 위원이다. 기존 책이나 시험 문제를 베끼지 말고 새로 만든다.
+영역: ${AREAS[area]}
+난이도: ${LEVELS[level]}
+문제 ${n}개를 만든다. 서로 다른 유형으로 만든다.
+${avoid.length ? "아래와 비슷한 문제는 피한다:\n" + avoid.slice(0, 12).map((a) => "- " + a.slice(0, 80)).join("\n") : ""}
+규칙:
+- 답은 하나로 딱 정해져야 한다. 조건(서로 다른, 0은 맨 앞 불가, 순서 상관, 양 끝 포함 등)을 모두 문장에 쓴다.
+- type "num": 답은 정수 하나(또는 끝나는 소수). type "choice": 보기 4개, 답은 0부터 시작하는 번호. choice는 전체의 30% 이하.
+- 그림이 필요한 문제는 만들지 않는다. 표가 필요하면 글로 설명한다.
+- 문장은 10살 아이가 읽기 쉬운 한국어. 풀이는 "~해요" 존댓말 2~4문장.
+- 만든 뒤 직접 처음부터 다시 풀어서 답을 검산한다.
+JSON 하나만 답한다: {"problems":[{"type":"num","q":"문제","answer":12,"unit":"개","choices":null,"hint":"정답을 말하지 않는 한 줄 힌트","solution":"풀이"}]}`;
+}
+function solvePrompt(ps: any[]) {
+  return `다음 초등 수학 문제들을 하나씩 꼼꼼히 풀어라. 각 문제의 최종 답만 낸다.
+${ps.map((p, i) => `[${i}] ${strip(p.q)}${p.type === "choice" ? "\n보기: " + p.choices.map((c: string, k: number) => `(${k}) ${c}`).join(" ") : ""}`).join("\n\n")}
+JSON 하나만 답한다: {"answers":[숫자 또는 보기 번호, ...]} (문제 순서대로, choice 문제는 보기 번호 0~3)`;
+}
+async function geminiJSON(key: string, model: string, prompt: string, temp = 0.2) {
+  const models = [model, "gemini-flash-latest", "gemini-2.5-flash"].filter((m, i, a) => m && a.indexOf(m) === i);
+  for (const m of models) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
+      method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: temp, responseMimeType: "application/json" } }),
+    });
+    if (r.status === 404) continue;
+    if (r.status === 400 || r.status === 401 || r.status === 403) throw new Error("key");
+    if (r.status === 429) throw new Error("quota");
+    if (!r.ok) throw new Error("gemini " + r.status);
+    const d = await r.json();
+    const text = d?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || "";
+    const mm = text.match(/\{[\s\S]*\}/); if (!mm) throw new Error("format");
+    return JSON.parse(mm[0]);
+  }
+  throw new Error("model");
+}
+async function handleGen(body: any) {
+  const { code, area, level } = body;
+  const n = Math.max(1, Math.min(8, Number(body.n) || 6));
+  if (typeof code !== "string" || !AREAS[area] || !LEVELS[level]) return json({ error: "잘못된 요청이에요" }, 400);
+  const { data: fam } = await sb.from("hq_family").select("id, ai_day, ai_calls").eq("code", code).maybeSingle();
+  if (!fam) return json({ error: "가족 코드를 찾을 수 없어요" }, 404);
+  const { data: sec } = await sb.from("hq_secret").select("value").eq("name", "gemini:" + fam.id).maybeSingle();
+  if (!sec?.value?.key) return json({ error: "no_key" }, 400);
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const used = fam.ai_day === today ? fam.ai_calls : 0;
+  if (used + 2 > DAILY_LIMIT) return json({ error: `오늘 AI 사용은 ${DAILY_LIMIT}번까지예요. 내일 다시 해 주세요.` }, 429);
+  await sb.from("hq_family").update({ ai_day: today, ai_calls: used + 2 }).eq("id", fam.id);
+  const avoid: string[] = Array.isArray(body.avoid) ? body.avoid.map((x: unknown) => String(x)) : [];
+  try {
+    const g = await geminiJSON(sec.value.key, sec.value.model || "gemini-flash-latest", genPrompt(area, level, n, avoid), 0.8);
+    let ps: any[] = (Array.isArray(g?.problems) ? g.problems : []).slice(0, n).filter((p: any) =>
+      p && typeof p.q === "string" && p.q.length > 10 && p.q.length < 1200 &&
+      ((p.type === "num" && Number.isFinite(Number(p.answer))) ||
+       (p.type === "choice" && Array.isArray(p.choices) && p.choices.length === 4 && [0, 1, 2, 3].includes(Number(p.answer)))));
+    if (!ps.length) return json({ error: "AI가 문제를 만들지 못했어요. 다시 해 주세요." }, 502);
+    const v = await geminiJSON(sec.value.key, sec.value.model || "gemini-flash-latest", solvePrompt(ps), 0);
+    const ans: unknown[] = Array.isArray(v?.answers) ? v.answers : [];
+    const keep = ps.filter((p, i) => Number(ans[i]) === Number(p.answer) || String(ans[i]).trim() === String(p.answer).trim());
+    const rows = keep.map((p) => ({
+      family_id: fam.id, area, level,
+      problem: {
+        type: p.type, q: String(p.q).slice(0, 1200), answer: Number(p.answer),
+        unit: p.unit ? String(p.unit).slice(0, 10) : "", choices: p.type === "choice" ? p.choices.map((c: unknown) => String(c).slice(0, 200)) : undefined,
+        hint: String(p.hint || "").slice(0, 300), solution: String(p.solution || "").slice(0, 800),
+      },
+    }));
+    let saved: any[] = [];
+    if (rows.length) { const ins = await sb.from("hq_bull_gen").insert(rows).select("id, area, level, problem"); saved = ins.data || []; }
+    return json({ made: ps.length, kept: saved.length, gen: saved.map((s) => ({ id: s.id, area: s.area, level: s.level, p: s.problem })) });
+  } catch (e) {
+    const k = (e as Error).message;
+    return json({ error: MSG[k] || "AI가 문제를 만드는 중 문제가 생겼어요" }, 502);
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
-    const { code, exam_id, items } = await req.json();
+    const body = await req.json();
+    if (body && body.action === "gen") return await handleGen(body);
+    const { code, exam_id, items } = body;
     if (typeof code !== "string" || !Number.isInteger(exam_id) || !Array.isArray(items)) return json({ error: "잘못된 요청이에요" }, 400);
     const { data: fam } = await sb.from("hq_family").select("id, ai_day, ai_calls").eq("code", code).maybeSingle();
     if (!fam) return json({ error: "가족 코드를 찾을 수 없어요" }, 404);
