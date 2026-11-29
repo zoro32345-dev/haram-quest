@@ -1059,7 +1059,8 @@ async function removePhoto(){ const pin = await needParent(); if(!pin) return;
 /* AI 채점 연결 상태 · 키 저장 */
 async function loadAI(){ if (DEMO) return; try{ S.ai = await rpc('hq_ai_status',{p_code:S.code}); }catch{} }
 async function saveAIKey(){
-  const key = $('#aiKey').value.trim(), model = $('#aiModel').value;
+  const key = $('#aiKey').value.replace(/[\s"'`]/g,''), model = $('#aiModel').value;
+  if (key && key.length < 20) return toast('키가 너무 짧아요. "…qRDg"처럼 보이는 글자 말고, 복사 버튼으로 키 전체를 복사해 주세요');
   if (!key && !(S.ai&&S.ai.on)) return toast('키를 넣어 주세요');
   const pin = await needParent(); if (!pin) return;
   try{
