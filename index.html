@@ -14,6 +14,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="exam-data.js"></script>
+<script src="exam.js"></script>
 <style>
 :root{
   --main:#6C5CE7; --main-d:#4B3BC4; --gold:#FDCB6E; --gold-d:#E1A93A; --green:#00B894; --green-d:#00916F;
@@ -155,6 +157,41 @@ input,select,textarea{font:inherit;color:inherit}
 .loccard .ls{font-size:12px;color:var(--sub);margin:2px 0 8px}
 .loccard .lb{display:flex;gap:6px;flex-wrap:wrap}
 .loccard a{font-family:Jua;font-size:14px;text-decoration:none;padding:6px 10px;border-radius:10px;background:#FFE9F2;color:var(--pink-d)}
+/* 바로가기 · 영재원 도전 */
+.qlink{display:inline-block;margin-top:6px;font-family:Jua;font-size:13px;text-decoration:none;padding:4px 10px;border-radius:10px;background:#E7EFFA;color:#1E5AA8}
+.excta{display:flex;gap:14px;align-items:center;cursor:pointer;border:2px solid #C9B2EE;background:linear-gradient(135deg,#fff,#F4EDFF)}
+.excard .tag{font-size:12px}
+.exbar{position:sticky;top:calc(64px + env(safe-area-inset-top));z-index:12;display:flex;align-items:center;gap:12px;background:var(--ink);color:#fff;border-radius:16px;padding:10px 14px;margin-top:12px}
+.exbar>div:first-child{flex:1;min-width:0}
+.exbar.warn{background:#D9548A}
+.exclock{font-size:26px;letter-spacing:1px;font-variant-numeric:tabular-nums}
+.jump{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 0}
+.jump button{width:36px;height:36px;border-radius:10px;background:#fff;box-shadow:0 2px 0 var(--line);font-size:15px}
+.jump button.done{background:var(--main);color:#fff}
+.sheet{padding:6px 16px}
+.q{padding:18px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px;scroll-margin-top:150px}
+.q:last-child{border-bottom:0}
+.qhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.qnum{font-size:24px;color:var(--main);min-width:1.4em}
+.pts{margin-left:auto;font-size:13px;color:var(--sub)}
+.qtext{font-size:17px;line-height:1.65;word-break:keep-all}
+.qtext .box,.q2 .box{border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--bg);margin-top:6px}
+.fig{display:flex;justify-content:center;overflow-x:auto}.fig svg{max-width:100%;height:auto}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.85em;line-height:1.1;margin:0 2px}
+.fr i{font-style:normal;padding:0 3px}.fr i:first-child{border-bottom:1.5px solid currentColor}
+.ans{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:2px solid var(--line);border-radius:14px;cursor:pointer;background:#fff;line-height:1.5}
+.opt input{margin-top:4px;accent-color:var(--main);width:18px;height:18px;flex:none}
+.opt.sel{border-color:var(--main);background:#F1EEFF}
+textarea.lined{line-height:1.8;font-size:16px;resize:vertical}
+.bigscore{font-size:56px;line-height:1.1;color:var(--main)}.bigscore small{font-size:22px;color:var(--sub)}
+.q2 .qtext{font-size:15px}
+.okb{font-family:Jua;font-size:14px;color:var(--green)}.nob{font-family:Jua;font-size:14px;color:var(--red)}
+.myans{background:#F7F5FF;border-radius:10px;padding:8px 12px;margin-top:8px;font-size:15px}
+.explain{font-size:14px;color:var(--sub);margin-top:8px;line-height:1.6}
+.explain summary{cursor:pointer;font-family:Jua;color:var(--main)}
+.checks{list-style:none;padding:0;margin:6px 0 0;font-size:14px}.checks .y{color:var(--green)}.checks .n{color:var(--red)}
 .locban{display:flex;align-items:center;gap:10px;background:#FFE9F2;border:2px solid var(--pink);border-radius:18px;padding:10px 12px;margin-top:12px;font-family:Jua}
 
 /* 아래 탭 */
@@ -221,6 +258,8 @@ const SUBJECTS = [
   {n:'독서',c:'#E1A93A',s:['책 30쪽 읽기','독서록 쓰기','도서관 책 읽기']},
   {n:'학습지',c:'#00CEC9',s:['학습지 1회','학원 숙제','방학 숙제']},
   {n:'예체능',c:'#FD79A8',s:['피아노 연습','줄넘기 100개','그림 그리기','태권도 연습']},
+  {n:'정상어학원',c:'#1E5AA8',s:['JLS 온라인 숙제','단어 외우기 (Voca)','리딩 숙제','리스닝 숙제','스피킹 녹음 (LOD)','단어 시험 준비','학원 교재 숙제'],link:'https://www.gojls.com/academy'},
+  {n:'영재원',c:'#7A3FC0',s:['영재원 연습문제 1세트','영재원 실전 모의고사 1회','틀린 문제 다시 풀기'],exam:true},
   {n:'기타',c:'#636E72',s:['책상 정리','가방 챙기기','방 정리']},
 ];
 const subjColor = n => (SUBJECTS.find(s=>s.n===n)||{c:'#636E72'}).c;
@@ -321,6 +360,7 @@ async function sync(){
     const nearBottom = innerHeight + scrollY >= document.body.scrollHeight - 160;
     render(); celebrate();
     if (S.tab==='chat' && gotNew && nearBottom) scrollTo(0, document.body.scrollHeight);
+    examAfterSync();
   }catch(e){
     if (/가족 코드/.test(e.message)){ toast('가족 코드가 바뀌었어요. 다시 등록해 주세요'); logout(); }
   }
@@ -339,6 +379,7 @@ function logout(){ ['code','role','pin','lastRead','seenLevel','seenClears','pho
 let celebrating = false;
 function celebrate(){
   if (S.role!=='kid' || celebrating || !S.data) return;
+  if (!(S.tab==='exam' && EX.view==='solve') && examCelebrate()){ celebrating = true; return; }
   const f = S.data.family;
   const seenLv = ls.get('seenLevel', null);
   const seenClears = ls.get('seenClears', null);
@@ -487,7 +528,9 @@ function render(){
     <span class="pill coin">🪙 ${f.coins}</span>
     ${S.role==='kid'?`<button class="iconbtn" title="부모 모드" onclick="toggleParent()">${isParentMode()?'🔓':'🔒'}</button>`:`<span class="pill">${WHO[S.role].e} ${WHO[S.role].n}</span>`}
   </div></div>`;
-  const body = {home:viewHome, plan:viewPlan, shop:viewShop, chat:viewChat, parent:viewParent}[S.tab]();
+  // 시험 푸는 중에는 화면을 새로 그리지 않음 (쓰던 답이 지워지지 않게)
+  if (S.tab==='exam' && EX.view==='solve' && document.getElementById('examSheet')){ renderNav(); return; }
+  const body = {home:viewHome, plan:viewPlan, shop:viewShop, chat:viewChat, parent:viewParent, exam:viewExam}[S.tab]();
   $('#app').innerHTML = top + `<div class="wrap">${locBanner()}${body}</div>`;
   renderNav();
   bindView();
@@ -497,7 +540,7 @@ function render(){
 }
 function renderNav(){
   const unread = S.msgs.filter(m=>m.id>S.lastRead && m.sender!==S.role).length;
-  const pend = S.data.tasks.filter(t=>t.status==='done').length + S.data.purchases.filter(p=>p.status==='pending').length;
+  const pend = S.data.tasks.filter(t=>t.status==='done').length + S.data.purchases.filter(p=>p.status==='pending').length + (S.data.exams||[]).filter(e=>e.status==='pending').length;
   const tabs = [['home','🏠','홈'],['plan','🗺️','계획'],['shop','🛒','상점'],['chat','💬','채팅']];
   if (isParentMode()) tabs.push(['parent','👨‍👩‍👧','부모']);
   if (S.tab==='parent' && !isParentMode()) S.tab='home';
@@ -550,6 +593,9 @@ function viewHome(){
   // 내일 계획 안내
   const tm = S.data.tasks.filter(t=>t.day===addDays(today(),1)).length;
   if (td.length && !tm) h += `<p class="muted" style="text-align:center;margin-top:14px">💡 자기 전에 <a href="#" onclick="S.planDay=addDays(today(),1);go('plan');return false">내일 퀘스트</a>도 미리 짜 두면 멋져!</p>`;
+  const exP = (S.data.exams||[]).filter(e=>e.status==='pending').length;
+  h += `<div class="card excta" onclick="S.tab='exam';EX.view='list';render();scrollTo(0,0)"><div style="font-size:40px">🧠</div>
+    <div style="flex:1"><div class="j" style="font-size:19px">영재원 도전</div><div class="muted">연습문제 5세트 · 실전 모의고사 5회${exP?` · ⏳ 채점 중 ${exP}개`:''}</div></div><span class="j" style="font-size:22px;color:var(--main)">›</span></div>`;
   h += `<div class="h2">🏅 배지</div><div class="badges">${badges().map(b=>`<div class="bdg ${b.on?'':'off'}"><div class="e">${b.e}</div><div class="t">${b.t}</div></div>`).join('')}</div>`;
   return h;
 }
@@ -571,7 +617,7 @@ function questHtml(t, opts={}){
   const note = t.status==='done' ? `<a href="#" onclick="undoTask(${t.id});return false" style="color:var(--sub)">되돌리기</a>` :
                t.status==='rejected' ? `<span style="color:var(--red)">한 번 더 해 보자!</span>` : '';
   return `<div class="quest ${t.status}" style="--c:${c}"><div class="qi"><div><span class="chip" style="--c:${c}">${esc(t.subject)}</span><span class="rw">+${t.xp}XP +${t.coins}🪙</span></div>
-    <div class="qt">${esc(t.title)}</div><div class="qm">⏱ ${t.minutes}분 ${note}</div></div>${right}</div>`;
+    <div class="qt">${esc(t.title)}</div><div class="qm">⏱ ${t.minutes}분 ${note}</div>${questLink(t)}</div>${right}</div>`;
 }
 async function completeTask(id){ beep(); confetti(50); await act('hq_complete_task',{p_code:S.code,p_id:id,p_done:true},'멋져! 엄마·아빠가 확인하면 보상을 받아요 ✨'); }
 async function undoTask(id){ await act('hq_complete_task',{p_code:S.code,p_id:id,p_done:false}); }
@@ -593,6 +639,7 @@ function viewPlan(){
   else h += list.map(t=>questHtml(t,{del:true})).join('');
   if (mins>180) h += `<p class="muted" style="text-align:center">😮 ${mins}분은 꽤 많아! 해낼 수 있을 만큼만 넣는 게 진짜 고수야.</p>`;
   if (!list.length && prev.length) h += `<button class="btn gray block" onclick="copyPrev()">📋 전날 퀘스트 ${prev.length}개 그대로 가져오기</button>`;
+  h += `<button class="btn block" style="margin-top:10px;background:#1E5AA8;box-shadow:0 4px 0 #123C73" onclick="jlsPick()">🏫 정상어학원 숙제 넣기</button>`;
   h += `<div class="card"><div class="j" style="font-size:20px">＋ 새 퀘스트 만들기</div>
     <span class="lbl">과목</span><div class="chips">${SUBJECTS.map(s=>`<button class="pick ${s.n===fm.subject?'on':''}" style="--c:${s.c}" onclick="S.form.subject='${s.n}';render()">${s.n}</button>`).join('')}</div>
     <span class="lbl">무엇을 할까?</span><input class="field" id="qTitle" maxlength="40" placeholder="예) ${esc(subj.s[0])}">
@@ -844,7 +891,12 @@ function viewParent(){
   const todoToday = S.data.tasks.filter(t=>t.status==='todo' && t.day<=today());
   const pend = S.data.purchases.filter(p=>p.status==='pending');
   const usable = S.data.purchases.filter(p=>p.status==='approved');
-  let h = `<div class="h2">✅ 완료 확인 기다리는 퀘스트 <small>${waiting.length}개</small></div>`;
+  const exPend = (S.data.exams||[]).filter(e=>e.status==='pending');
+  let h = '';
+  if (exPend.length) h += `<div class="h2">📝 모의고사 채점 <small>${exPend.length}개</small></div>` + exPend.map(e=>`<div class="coupon" style="border-color:#C9B2EE">
+    <div class="em">📝</div><div style="flex:1"><div class="j">${esc(e.set_name)}</div><div class="muted">${md(e.created_at)} · 자동 채점 ${e.auto_score}점${e.open_count?` · 서술형 ${e.open_count}문제`:''}</div></div>
+    <button class="btn sm" onclick="openExam(${e.id})">${e.open_count?'채점하기':'확인하기'}</button></div>`).join('');
+  h += `<div class="h2">✅ 완료 확인 기다리는 퀘스트 <small>${waiting.length}개</small></div>`;
   if (!waiting.length) h += `<div class="card muted" style="text-align:center">확인할 퀘스트가 없어요</div>`;
   else { if (waiting.length>1) h += `<button class="btn green block" onclick="approveAll()">모두 승인 (${waiting.length}개)</button>`;
     h += waiting.map(t=>`<div class="quest" style="--c:${subjColor(t.subject)}"><div class="qi"><div><span class="chip" style="--c:${subjColor(t.subject)}">${esc(t.subject)}</span><span class="muted">${t.day.slice(5).replace('-','/')}</span></div>
@@ -973,6 +1025,30 @@ function bindView(){
     $('#chatInput').onkeydown = e=>{ if(e.key==='Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); sendMsg(); } }; }
   if ($('#photoFile')) $('#photoFile').onchange = e => { const f=e.target.files[0]; if(f) openCrop(f); e.target.value=''; };
   if ($('#qr') && window.QRCode){ new QRCode($('#qr'), { text: linkFor(S.qrRole||'kid'), width: 180, height: 180 }); }
+  if ($('#examSheet')){ bindExam(); startExamTimer(); }
+  if (S.tab==='exam' && EX.view==='detail') bindExamDetail();
+}
+/* 퀘스트 카드의 바로가기 (정상어학원 사이트 / 영재원 도전) */
+function questLink(t){
+  const s = SUBJECTS.find(x=>x.n===t.subject); if (!s) return '';
+  if (s.link) return `<a class="qlink" href="${s.link}" target="_blank" rel="noopener">🌐 정상어학원 열기</a>`;
+  if (s.exam) return `<a class="qlink" href="#" onclick="S.tab='exam';EX.view='list';render();scrollTo(0,0);return false">🧠 영재원 도전 열기</a>`;
+  return '';
+}
+/* 정상어학원 숙제 한 번에 넣기 */
+function jlsPick(){
+  const items = [['JLS 온라인 숙제',30],['단어 외우기 (Voca)',20],['리딩 숙제',20],['리스닝 숙제',15],['스피킹 녹음 (LOD)',15],['단어 시험 준비',15],['학원 교재 숙제',30]];
+  modal(`<div class="bigemoji" style="font-size:54px">🏫</div><h3>정상어학원 숙제 넣기</h3><p class="muted">오늘 학원에서 받은 숙제를 골라요</p>
+    <div style="text-align:left">${items.map(([n,m],i)=>`<label class="list-row" style="cursor:pointer"><input type="checkbox" class="jlsck" data-n="${n}" data-m="${m}" ${i<2?'checked':''} style="width:22px;height:22px">
+      <span style="flex:1">${n}</span><span class="muted">${m}분</span></label>`).join('')}</div>
+    <div class="row"><button class="btn gray" onclick="closeModal(true)">취소</button><button class="btn" id="jlsGo">넣기</button></div>`);
+  $('#jlsGo').onclick = async ()=>{
+    const ck = [...document.querySelectorAll('.jlsck:checked')]; if (!ck.length) return toast('숙제를 하나 이상 골라 줘!');
+    closeModal(true);
+    try{ for (const c of ck) await rpc('hq_add_task',{p_code:S.code,p_day:S.planDay,p_subject:'정상어학원',p_title:c.dataset.n,p_minutes:+c.dataset.m}); toast(`학원 숙제 ${ck.length}개를 넣었어요 🏫`); }
+    catch(e){ toast('😥 '+e.message); }
+    sync();
+  };
 }
 
 /* ───────── 체험 모드 (인터넷 없이 이 기기에만 저장) ───────── */

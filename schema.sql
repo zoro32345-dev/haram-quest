@@ -451,3 +451,10 @@ revoke all on public.hq_photo from anon, authenticated;
 -- 함수: hq_save_push(code, role, pin, endpoint, p256dh, auth), hq_del_push(code, endpoint),
 --       hq_set_live(code, lat, lng, acc, until_min)  until_min >0 시작, 0 갱신, -1 끝
 -- 실제 적용된 SQL은 Supabase 마이그레이션 haram_quest_push, haram_quest_live_location 참고
+
+-- ───────── 영재원 모의고사 (2026-11-29 추가) ─────────
+-- hq_exam : 제출한 답(answers), 자동 채점(auto, auto_score), 서술형 문제 id(open_ids), 부모 점수(open_scores), 총점·보상
+-- hq_submit_exam(code, set_id, set_name, answers, auto, auto_score, open_ids, max, minutes) → id   (하람)
+-- hq_get_exam(code, id)                                                                         (결과 보기)
+-- hq_grade_exam(code, pin, id, open_scores, comment) → XP = 점수+30, 코인 = 점수/4+10, 5레벨마다 +100 (부모)
+-- hq_sync 에 'exams' 요약(최근 40개) 추가. 실제 SQL은 마이그레이션 haram_quest_exam 참고
