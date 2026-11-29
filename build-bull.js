@@ -1,10 +1,11 @@
 // bull/*.json 문제은행을 앱이 읽는 bull-data.js 한 파일로 합치고 형식을 검사한다.  사용: node build-bull.js
 const fs = require('fs'), path = require('path');
 const AREAS = ['num','pattern','geo','count','logic','word'];
+const EXTRA = [['calc','num']];   // 추가 문제 파일: [파일 이름, 영역] — 황소 실전형 연산·개념 문제
 const all = [], errs = [];
-for (const a of AREAS) {
-  const f = path.join(__dirname, 'bull', a + '.json');
-  if (!fs.existsSync(f)) { errs.push(`없음: ${a}.json`); continue; }
+for (const [file, a] of AREAS.map(x=>[x,x]).concat(EXTRA)) {
+  const f = path.join(__dirname, 'bull', file + '.json');
+  if (!fs.existsSync(f)) { errs.push(`없음: ${file}.json`); continue; }
   const arr = JSON.parse(fs.readFileSync(f, 'utf8'));
   const cnt = {1:0,2:0,3:0,4:0}; let diag = 0;
   for (const p of arr) {
@@ -19,7 +20,7 @@ for (const a of AREAS) {
     if (p.diag) diag++;
     all.push({ id:p.id, area:p.area, level:p.level, type:p.type, q:p.q, choices:p.choices, answer:p.answer, unit:p.unit||'', hint:p.hint||'', solution:p.solution, fig:p.fig||'', diag:!!p.diag });
   }
-  console.log(a.padEnd(8), arr.length, '문제', JSON.stringify(cnt), 'diag', diag);
+  console.log(file.padEnd(8), arr.length, '문제', JSON.stringify(cnt), 'diag', diag);
 }
 const ids = new Set(); all.forEach(p => { if (ids.has(p.id)) errs.push('중복 id ' + p.id); ids.add(p.id); });
 if (errs.length) console.log('문제점:\n - ' + errs.join('\n - '));

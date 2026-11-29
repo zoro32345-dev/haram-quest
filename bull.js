@@ -60,8 +60,8 @@ function bWrongs(){
   });
   return out;
 }
-function bPick(area, level, exclude){
-  const att = bAttempts(), pool = bAll().filter(p=>p.area===area && p.level===level && !exclude.has(p.pid));
+function bPick(area, level, exclude, numOnly){
+  const att = bAttempts(), pool = bAll().filter(p=>p.area===area && p.level===level && !exclude.has(p.pid) && (!numOnly || p.type==='num'));
   const fresh = pool.filter(p=>!att[p.pid]);
   if (fresh.length) return fresh[Math.floor(Math.random()*fresh.length)];
   if (!B.genBusy && S.ai && S.ai.on) bGen(area, level, true);          // 다 풀었으면 AI 새 문제 준비
@@ -123,7 +123,7 @@ function viewBull(){
       <div class="muted" style="font-size:12px">${w.L<4?`다음 레벨까지: 최근 문제 8개 중 ${Math.min(w.ok,8)}개 정답`:'최고 레벨! 실전 감각 유지'}${acc!==null?` · 최근 정답률 ${Math.round(acc*100)}%`:''}</div></div></div>`; }).join('')}</div>`;
   h += `<div class="grid2">
     <div class="card" onclick="bStartReview()" style="cursor:pointer"><div class="j">📕 오답노트</div><div class="big2">${wr.length}</div><div class="muted">${due?`오늘 복습 ${due}문제`:'오늘 복습할 문제 없음'}</div></div>
-    <div class="card" onclick="bStartMock()" style="cursor:pointer"><div class="j">🏆 실전 모의고사</div><div class="big2">${lastMock?Math.round(lastMock.score/lastMock.max*100)+'점':'-'}</div><div class="muted">${best!==null?`최고 ${best}점 · `:''}20문제 60분</div></div></div>`;
+    <div class="card" onclick="bStartMock()" style="cursor:pointer"><div class="j">🏆 실전 모의고사</div><div class="big2">${lastMock?(lastMock.max===60?lastMock.score+'/60':Math.round(lastMock.score/lastMock.max*100)+'점'):'-'}</div>${lastMock?`<div class="muted" style="font-size:12px">${bClassOf(Math.round(lastMock.score/lastMock.max*60)).name}</div>`:''}<div class="muted">${best!==null?`최고 ${best}점 · `:''}실전 형식 30문제 80분</div></div></div>`;
   const days = B.data.days||[]; const last14 = Array.from({length:14},(_,i)=>addDays(today(), i-13));
   h += `<div class="h2">🔥 최근 2주</div><div class="card"><div class="dots">${last14.map(d=>{ const x=days.find(y=>y.day===d); const dt=new Date(d+'T00:00:00');
     return `<div class="dot ${x?'ok':''} ${d===today()?'td':''}" title="${d}"><span>${x?Math.round(x.correct/x.done*100)+'%':''}</span><b>${DOW[dt.getDay()]}</b></div>`; }).join('')}</div>
@@ -167,12 +167,20 @@ function bChooseFree(){
     <button class="btn gray block" style="margin-top:14px" onclick="closeModal(true)">닫기</button>`);
 }
 function bStartFree(area){ const ex=new Set(), ids=[]; for(let i=0;i<5;i++){ const p=bPick(area, bLevelFor(area), ex); if(p){ids.push(p.pid);ex.add(p.pid);} } bStart('free', ids, {title: bArea(area).n+' 연습'}); }
+/* 실전 모의고사 = 황소 입학테스트 형식: 30문제 · 80분 · 모두 주관식 단답형
+   (공개된 후기 기준. 연산·개념 비중이 커서 수와 연산은 연산 문제를 더 넣음) */
+const B_MOCK = { n:30, minutes:80, pts:2 };
+const B_CLASS = [ {min:50,n:'경시반'}, {min:40,n:'심화반'}, {min:30,n:'실력반'}, {min:20,n:'일품반'} ];
+function bClassOf(score60){ const c = B_CLASS.find(x=>score60>=x.min); const next = [...B_CLASS].reverse().find(x=>x.min>score60);
+  return { name: c ? c.n : '아직 반 배정 전', next: next ? {n:next.n, need:next.min-score60} : null }; }
 function bStartMock(){
-  const ph = bPhase(), levels = ph.n<=2 ? [2,3,3] : [3,4,4], ex=new Set(), ids=[];
-  B_AREAS.forEach(a=>levels.forEach(L=>{ const p=bPick(a.k,L,ex); if(p){ids.push(p.pid);ex.add(p.pid);} }));
-  ['logic','count'].forEach(k=>{ const p=bPick(k, levels[2], ex); if(p){ids.push(p.pid);ex.add(p.pid);} });
-  confirmBox(`<div class="bigemoji">🏆</div><h3>실전 모의고사</h3><p>${ids.length}문제 · 60분<br><span class="muted">끝까지 정답을 알려 주지 않아요. 실제 시험처럼 집중!</span></p>`,'시작!','btn gold')
-    .then(ok=>{ if(ok) bStart('mock', ids.sort(()=>Math.random()-.5), {minutes:60, title:'실전 모의고사'}); });
+  const ph = bPhase(), levels = ph.n<=2 ? [1,2,2,3,3] : [2,3,3,4,4], ex=new Set(), ids=[];
+  B_AREAS.forEach(a=>levels.forEach(L=>{ const p=bPick(a.k,L,ex,true) || bPick(a.k,Math.max(1,L-1),ex,true); if(p){ids.push(p.pid);ex.add(p.pid);} }));
+  // 연산 문제(calc-)를 앞쪽에, 나머지는 섞어서 — 실제 시험처럼 쉬운 연산부터
+  const calc = ids.filter(id=>id.startsWith('calc-')), rest = ids.filter(id=>!id.startsWith('calc-')).sort(()=>Math.random()-.5);
+  const list = calc.concat(rest).slice(0, B_MOCK.n);
+  confirmBox(`<div class="bigemoji">🏆</div><h3>황소 실전 모의고사</h3><p><b>${list.length}문제 · ${B_MOCK.minutes}분 · 모두 주관식</b><br><span class="muted">실제 입학테스트 형식이에요. 끝까지 정답을 알려 주지 않아요.</span></p>`,'시작!','btn gold')
+    .then(ok=>{ if(ok) bStart('mock', list, {minutes:B_MOCK.minutes, title:'황소 실전 모의고사'}); });
 }
 
 /* ── 문제 화면 ── */
@@ -271,8 +279,8 @@ async function bSubmitMock(auto){
   if (!auto && left && !await confirmBox(`<h3>${left}문제를 안 풀었어요</h3><p class="muted">그래도 제출할까요?</p>`,'제출','btn gold')) return;
   clearInterval(B.timer);
   const per = {}; let score=0;
-  const res = r.list.map(p=>{ const ok=bIsRight(p, r.ans[p.pid]); per[p.area]=per[p.area]||[0,0]; per[p.area][1]++; if(ok){ per[p.area][0]++; score+=5; } return {p, ok, a:r.ans[p.pid]}; });
-  const max = r.list.length*5, minutes = Math.round((Date.now()-r.t0)/60000);
+  const res = r.list.map(p=>{ const ok=bIsRight(p, r.ans[p.pid]); per[p.area]=per[p.area]||[0,0]; per[p.area][1]++; if(ok){ per[p.area][0]++; score+=B_MOCK.pts; } return {p, ok, a:r.ans[p.pid]}; });
+  const max = r.list.length*B_MOCK.pts, minutes = Math.round((Date.now()-r.t0)/60000);
   try{
     await Promise.all(res.map(x=>rpc('hq_bull_answer',{p_code:S.code,p_pid:x.p.pid,p_area:x.p.area,p_level:x.p.level,p_correct:x.ok,p_answer:String(x.a??''),p_ms:0,p_hint:false,p_mode:'mock'})));
     const out = await rpc('hq_bull_mock_submit',{p_code:S.code,p_score:score,p_max:max,p_minutes:minutes,p_detail:{areas:per}});
@@ -286,7 +294,9 @@ function viewBullMockResult(){
   const m = B.mockResult, pct = Math.round(m.score/m.max*100);
   let h = `<button class="btn gray sm" style="margin-top:14px" onclick="B.view='home';bRender();scrollTo(0,0)">← 황소 도전</button>
     <div class="card" style="text-align:center;margin-top:12px"><div class="j" style="font-size:19px">🏆 실전 모의고사 결과</div>
-    <div class="bigscore j">${pct}<small>점</small></div><div class="muted">${m.res.filter(x=>x.ok).length}/${m.res.length}문제 · ${m.minutes}분</div>
+    <div class="bigscore j">${m.score}<small>/${m.max}점</small></div><div class="muted">${m.res.filter(x=>x.ok).length}/${m.res.length}문제 · ${m.minutes}분</div>
+    ${(()=>{ const c = bClassOf(Math.round(m.score/m.max*60)); return `<div class="classb">🐂 예상 반: <b>${c.name}</b>${c.next?` · ${c.next.n}까지 ${c.next.need}점(${Math.ceil(c.next.need/2)}문제)`:' · 최고 반!'}</div>`; })()}
+    <div class="muted" style="font-size:12px">후기에 알려진 커트라인(일품 20 · 실력 30 · 심화 40 · 경시 50점, 해마다 다름)과 1문제 2점(60점 만점)을 가정한 참고용이에요.</div>
     ${m.xp?`<div class="j" style="color:#8a6500">🎁 +${m.xp} XP · +${m.coins} 코인</div>`:'<div class="muted">모의고사 보상은 3일에 한 번 받아요</div>'}
     <p>${pct>=80?'황소 실전 수준에 가까워요! 🐂🔥':pct>=60?'좋아요! 틀린 유형만 잡으면 돼요 💪':'실전은 원래 어려워요. 영역별로 차근차근 올라가요 ✨'}</p></div>
     ${predictHtml(m.score, m.max, 'bull')}
