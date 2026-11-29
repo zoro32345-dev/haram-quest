@@ -13,6 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <style>
 :root{
   --main:#6C5CE7; --main-d:#4B3BC4; --gold:#FDCB6E; --gold-d:#E1A93A; --green:#00B894; --green-d:#00916F;
@@ -258,8 +259,33 @@ async function rpc(fn, args={}){
     headers:{ apikey:SB_KEY, Authorization:`Bearer ${SB_KEY}`, 'Content-Type':'application/json' }, body: JSON.stringify(args) });
   const txt = await r.text(); let data = null; try{ data = txt ? JSON.parse(txt) : null; }catch{ data = txt; }
   if (!r.ok) throw new Error((data && data.message) || '인터넷 연결을 확인해 주세요');
+  if (!READ_ONLY.includes(fn)) ping(fn==='hq_send' ? 'msg' : 'data');
   return data;
 }
+/* ───────── 실시간 알림 ─────────
+   내용은 보내지 않고 "새 소식 있음" 신호만 가족 채널로 보낸다.
+   신호를 받은 기기가 hq_sync로 새 내용을 가져온다. (채널 이름은 가족 코드를 암호화한 값) */
+const READ_ONLY = ['hq_sync','hq_check_pin','hq_get_photo','hq_create_family'];
+let rtChannel = null, rtTimer = null, rtOk = false;
+async function chanName(){
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('haram-quest:'+S.code));
+  return 'hq-' + [...new Uint8Array(h)].slice(0,16).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function startRealtime(){
+  if (DEMO || !window.supabase || !S.code || !window.crypto?.subtle) return;
+  try{
+    const sb = window.supabase.createClient(SB_URL, SB_KEY, { auth:{ persistSession:false } });
+    rtChannel = sb.channel(await chanName(), { config:{ broadcast:{ self:false } } });
+    rtChannel.on('broadcast', { event:'ping' }, ({payload}) => {
+      clearTimeout(rtTimer);
+      rtTimer = setTimeout(async ()=>{ const before = S.lastId; await sync();
+        if (payload?.kind==='msg' && S.lastId>before && S.msgs[S.msgs.length-1]?.sender!==S.role) beep([880,1175],.07); }, 300);
+    }).subscribe(st => { rtOk = st==='SUBSCRIBED'; renderLive(); });
+  }catch(e){ rtChannel = null; }
+}
+function ping(kind){ try{ if (rtChannel && rtOk) rtChannel.send({ type:'broadcast', event:'ping', payload:{ kind } }); }catch{} }
+function renderLive(){ const el = $('#liveNote'); if (el) el.textContent = rtOk ? '🟢 새 메시지가 바로 와요' : '30초마다 새 메시지를 확인해요'; }
+
 async function act(fn, args, okMsg){ try{ const r = await rpc(fn,args); if(okMsg) toast(okMsg); await sync(); return r; } catch(e){ toast('😥 '+e.message); throw e; } }
 
 /* ───────── 상태 ───────── */
@@ -280,9 +306,12 @@ async function sync(){
     const d = await rpc('hq_sync', { p_code:S.code, p_since:S.lastId });
     S.data = d;
     await syncPhoto(d.family.photo_ver||0);
-    if (d.messages && d.messages.length){ S.msgs.push(...d.messages.filter(m=>m.id>S.lastId)); S.lastId = S.msgs[S.msgs.length-1].id; }
+    let gotNew = false;
+    if (d.messages && d.messages.length){ const nw = d.messages.filter(m=>m.id>S.lastId); if(nw.length){ S.msgs.push(...nw); S.lastId = S.msgs[S.msgs.length-1].id; gotNew = true; } }
     if (S.tab==='chat') markRead();
+    const nearBottom = innerHeight + scrollY >= document.body.scrollHeight - 160;
     render(); celebrate();
+    if (S.tab==='chat' && gotNew && nearBottom) scrollTo(0, document.body.scrollHeight);
   }catch(e){
     if (/가족 코드/.test(e.message)){ toast('가족 코드가 바뀌었어요. 다시 등록해 주세요'); logout(); }
   }
@@ -636,7 +665,7 @@ function viewChat(){
   h += `</div><div class="chatbar">${me==='kid'?`<div class="quick">${['숙제 다 했어요! 📚','확인해 주세요 🙏','도와주세요 😢','사랑해요 ❤️','배고파요 🍚','언제 와요? 🏠'].map(q=>`<button onclick="sendMsg(this.textContent)">${q}</button>`).join('')}</div>`:
     `<div class="quick">${['잘했어! 👍','최고야 🌟','사랑해 ❤️','곧 갈게 🏠','확인했어 ✅','힘내 💪'].map(q=>`<button onclick="sendMsg(this.textContent)">${q}</button>`).join('')}</div>`}
     <div class="wrap"><textarea id="chatInput" placeholder="메시지 보내기" maxlength="500" rows="1"></textarea><button class="btn" id="sendBtn">보내기</button></div>
-    <div class="muted" style="text-align:center;font-size:11px;margin-top:4px">30초마다 새 메시지를 확인해요</div></div>`;
+    <div class="muted" id="liveNote" style="text-align:center;font-size:11px;margin-top:4px">${rtOk?'🟢 새 메시지가 바로 와요':'30초마다 새 메시지를 확인해요'}</div></div>`;
   return h;
 }
 async function sendMsg(text){
@@ -857,7 +886,7 @@ const Mock = (()=>{
 /* ───────── 시작 ───────── */
 if (location.hash.includes('join=') && S.code){ /* 이미 연결된 기기에서 링크를 열면 그대로 사용 */ location.hash=''; }
 if (!S.code || !S.role) renderSetup();
-else { render(); sync(); startPolling(); }
+else { render(); sync(); startPolling(); startRealtime(); }
 </script>
 </body>
 </html>
