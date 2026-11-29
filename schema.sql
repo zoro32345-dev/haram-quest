@@ -442,3 +442,12 @@ revoke all on public.hq_photo from anon, authenticated;
 -- hq_sync 는 family 에 'photo_ver' 를 함께 돌려주도록 바뀜 (Supabase 에 적용된 버전 기준)
 -- hq_set_photo(code, pin, data) : 부모만, 'data:image/jpeg;base64,...' 형식, 빈 글자면 삭제
 -- hq_get_photo(code)            : 사진 데이터 돌려줌
+
+-- ───────── 알림·위치 공유 (2026-11-29 추가) ─────────
+-- hq_push   : 기기별 알림 주소(엄마·아빠 기기는 PIN 확인 후 등록). 지워진 기기는 알림 서버가 자동 삭제
+-- hq_secret : 알림 키. 알림 서버(supabase/functions/hq-push)가 처음 실행될 때 스스로 만들어 보관 — 비밀키는 서버 밖으로 안 나감
+-- hq_message.pushed : 한 메시지에 알림은 한 번만
+-- hq_family.live_loc : 위치 공유 중 가장 최근 위치 하나만 덮어씀 (이동 기록 없음)
+-- 함수: hq_save_push(code, role, pin, endpoint, p256dh, auth), hq_del_push(code, endpoint),
+--       hq_set_live(code, lat, lng, acc, until_min)  until_min >0 시작, 0 갱신, -1 끝
+-- 실제 적용된 SQL은 Supabase 마이그레이션 haram_quest_push, haram_quest_live_location 참고

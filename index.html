@@ -9,7 +9,7 @@
 <title>하람 퀘스트</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -148,6 +148,14 @@ input,select,textarea{font:inherit;color:inherit}
 .chatbar textarea{flex:1;resize:none;height:48px;max-height:110px;border:2px solid var(--line);border-radius:16px;padding:11px 14px;font-size:17px;outline:none;background:#fff}
 .quick{display:flex;gap:6px;overflow-x:auto;padding:0 16px 8px;max-width:620px;margin:0 auto;scrollbar-width:none}
 .quick button{flex:none;background:#fff;border-radius:999px;padding:6px 12px;font-size:14px;box-shadow:0 2px 0 var(--line)}
+.quick button.locq{background:var(--pink);color:#fff;box-shadow:0 2px 0 var(--pink-d)}
+.loccard{background:#fff;border-radius:18px;padding:12px 14px;box-shadow:0 2px 0 var(--line);border:2px solid #FFD6E7;min-width:200px}
+.msg.me .loccard{border-color:var(--main)}
+.loccard .lt{font-family:Jua;font-size:17px;color:var(--ink)}
+.loccard .ls{font-size:12px;color:var(--sub);margin:2px 0 8px}
+.loccard .lb{display:flex;gap:6px;flex-wrap:wrap}
+.loccard a{font-family:Jua;font-size:14px;text-decoration:none;padding:6px 10px;border-radius:10px;background:#FFE9F2;color:var(--pink-d)}
+.locban{display:flex;align-items:center;gap:10px;background:#FFE9F2;border:2px solid var(--pink);border-radius:18px;padding:10px 12px;margin-top:12px;font-family:Jua}
 
 /* 아래 탭 */
 .nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:20}
@@ -278,8 +286,7 @@ async function startRealtime(){
     rtChannel = sb.channel(await chanName(), { config:{ broadcast:{ self:false } } });
     rtChannel.on('broadcast', { event:'ping' }, ({payload}) => {
       clearTimeout(rtTimer);
-      rtTimer = setTimeout(async ()=>{ const before = S.lastId; await sync();
-        if (payload?.kind==='msg' && S.lastId>before && S.msgs[S.msgs.length-1]?.sender!==S.role) beep([880,1175],.07); }, 300);
+      rtTimer = setTimeout(()=>sync(), 300);
     }).subscribe(st => { rtOk = st==='SUBSCRIBED'; renderLive(); });
   }catch(e){ rtChannel = null; }
 }
@@ -306,8 +313,10 @@ async function sync(){
     const d = await rpc('hq_sync', { p_code:S.code, p_since:S.lastId });
     S.data = d;
     await syncPhoto(d.family.photo_ver||0);
-    let gotNew = false;
-    if (d.messages && d.messages.length){ const nw = d.messages.filter(m=>m.id>S.lastId); if(nw.length){ S.msgs.push(...nw); S.lastId = S.msgs[S.msgs.length-1].id; gotNew = true; } }
+    let gotNew = false; const firstLoad = S.lastId===0;
+    if (d.messages && d.messages.length){ const nw = d.messages.filter(m=>m.id>S.lastId); if(nw.length){ S.msgs.push(...nw); S.lastId = S.msgs[S.msgs.length-1].id; gotNew = true;
+      const fromOthers = nw.filter(m=>m.sender!==S.role);
+      if (!firstLoad && fromOthers.length) inAppAlert(fromOthers[fromOthers.length-1]); } }
     if (S.tab==='chat') markRead();
     const nearBottom = innerHeight + scrollY >= document.body.scrollHeight - 160;
     render(); celebrate();
@@ -479,7 +488,7 @@ function render(){
     ${S.role==='kid'?`<button class="iconbtn" title="부모 모드" onclick="toggleParent()">${isParentMode()?'🔓':'🔒'}</button>`:`<span class="pill">${WHO[S.role].e} ${WHO[S.role].n}</span>`}
   </div></div>`;
   const body = {home:viewHome, plan:viewPlan, shop:viewShop, chat:viewChat, parent:viewParent}[S.tab]();
-  $('#app').innerHTML = top + `<div class="wrap">${body}</div>`;
+  $('#app').innerHTML = top + `<div class="wrap">${locBanner()}${body}</div>`;
   renderNav();
   bindView();
   if ($('#chatInput') && draft) $('#chatInput').value = draft;
@@ -520,7 +529,7 @@ function viewHome(){
   const td = S.data.tasks.filter(t=>t.day===today());
   const ap = td.filter(t=>t.status==='approved').length;
   const cleared = S.data.clears.some(c=>c.day===today());
-  let h = `<div class="hero"><div class="bgemoji">${bg}</div><div class="hero-in">${avatarHtml()}
+  let h = `${S.role!=='kid'?liveCardHtml():''}${notifCardHtml()}<div class="hero"><div class="bgemoji">${bg}</div><div class="hero-in">${avatarHtml()}
     <div style="flex:1;min-width:0"><div class="lvtitle">${titleOf(L)}</div><div class="lvbig">Lv.${L}</div>
     <div class="xpbar"><i style="width:${Math.min(100,cur/need*100)}%"></i></div>
     <div class="xptext">다음 레벨까지 ${need-cur} XP ${ (L+1)%5===0?'· 🎁 보물상자 레벨!':'' }</div></div></div></div>
@@ -655,23 +664,177 @@ async function equip(k,v){ await act('hq_equip',{p_code:S.code,p_kind:k,p_value:
 /* 채팅 */
 function viewChat(){
   const me = S.role; let last='';
-  let h = `<div class="chat" id="chat">`;
+  let h = `${S.role!=='kid'?liveCardHtml():''}${notifCardHtml()}<div class="chat" id="chat">`;
   if (!S.msgs.length) h += `<div class="empty">💬 가족끼리만 쓰는 채팅방이에요</div>`;
   S.msgs.forEach(m=>{ const d=ymd(new Date(m.created_at));
     if (d!==last){ last=d; const x=new Date(m.created_at); h+=`<div class="datesep">${x.getMonth()+1}월 ${x.getDate()}일 ${DOW[x.getDay()]}요일</div>`; }
     const who = m.sender==='kid' ? (S.data.family.kid_name) : WHO[m.sender].n;
     h += `<div class="msg ${m.sender===me?'me':m.sender}">${m.sender===me?'':`<div class="who">${m.sender==='kid'?faceMini():WHO[m.sender].e} ${esc(who)}</div>`}
-      <div class="bub">${esc(m.body)}</div><div class="tm">${fmtTime(m.created_at)}</div></div>`; });
-  h += `</div><div class="chatbar">${me==='kid'?`<div class="quick">${['숙제 다 했어요! 📚','확인해 주세요 🙏','도와주세요 😢','사랑해요 ❤️','배고파요 🍚','언제 와요? 🏠'].map(q=>`<button onclick="sendMsg(this.textContent)">${q}</button>`).join('')}</div>`:
-    `<div class="quick">${['잘했어! 👍','최고야 🌟','사랑해 ❤️','곧 갈게 🏠','확인했어 ✅','힘내 💪'].map(q=>`<button onclick="sendMsg(this.textContent)">${q}</button>`).join('')}</div>`}
+      ${bubbleHtml(m)}<div class="tm">${fmtTime(m.created_at)}</div></div>`; });
+  h += `</div><div class="chatbar">${me==='kid'?`<div class="quick"><button class="locq" onclick="sendLocation()">📍 내 위치 보내기</button><button class="locq" onclick="chooseLive()">📍 위치 계속 공유</button>${['숙제 다 했어요! 📚','확인해 주세요 🙏','도와주세요 😢','사랑해요 ❤️','배고파요 🍚','언제 와요? 🏠'].map(q=>`<button onclick="sendMsg(this.textContent)">${q}</button>`).join('')}</div>`:
+    `<div class="quick"><button class="locq" onclick="askLocation()">📍 지금 어디야?</button>${['잘했어! 👍','최고야 🌟','사랑해 ❤️','곧 갈게 🏠','확인했어 ✅','힘내 💪'].map(q=>`<button onclick="sendMsg(this.textContent)">${q}</button>`).join('')}</div>`}
     <div class="wrap"><textarea id="chatInput" placeholder="메시지 보내기" maxlength="500" rows="1"></textarea><button class="btn" id="sendBtn">보내기</button></div>
     <div class="muted" id="liveNote" style="text-align:center;font-size:11px;margin-top:4px">${rtOk?'🟢 새 메시지가 바로 와요':'30초마다 새 메시지를 확인해요'}</div></div>`;
   return h;
 }
+/* 위치: 하람이가 직접 누를 때만 그 순간 위치를 보냄 (계속 추적하지 않음) */
+const LOC_PRE = '📍위치|', REQ_PRE = '📍요청|';
+const whoName = s => s==='kid' ? S.data.family.kid_name : WHO[s].n;
+function bubbleHtml(m){
+  if (m.body.startsWith(LOC_PRE)){
+    const [lat,lng,acc] = m.body.slice(LOC_PRE.length).split(',').map(Number);
+    if (isFinite(lat) && isFinite(lng)){
+      const k = `https://map.kakao.com/link/map/${encodeURIComponent(whoName(m.sender)+' 위치')},${lat},${lng}`;
+      const g = `https://www.google.com/maps?q=${lat},${lng}`;
+      return `<div class="loccard"><div class="lt">📍 ${esc(whoName(m.sender))} 지금 여기 있어요</div>
+        <div class="ls">오차 약 ${isFinite(acc)?Math.round(acc):'?'}m · ${fmtTime(m.created_at)}</div>
+        <div class="lb"><a href="${k}" target="_blank" rel="noopener">🗺️ 카카오맵</a><a href="${g}" target="_blank" rel="noopener">구글 지도</a></div></div>`;
+    }
+  }
+  if (m.body.startsWith(REQ_PRE)){
+    return `<div class="loccard"><div class="lt">📍 ${esc(whoName(m.sender))}: 지금 어디야?</div>
+      ${S.role==='kid' ? `<div class="lb" style="margin-top:8px"><button class="btn pink sm" onclick="sendLocation()">내 위치 보내기</button></div>`
+                       : `<div class="ls">${esc(S.data.family.kid_name)}이(가) 위치를 보내면 여기에 나와요</div>`}</div>`;
+  }
+  return `<div class="bub">${esc(m.body)}</div>`;
+}
+const msgPreview = b => b.startsWith(LOC_PRE) ? '📍 위치를 보냈어요' : b.startsWith(REQ_PRE) ? '📍 지금 어디야?' : b;
+function sendLocation(){
+  if (!navigator.geolocation) return toast('이 기기는 위치를 보낼 수 없어요');
+  toast('위치를 찾는 중… 📡');
+  navigator.geolocation.getCurrentPosition(async p => {
+    const {latitude:a, longitude:b, accuracy:c} = p.coords;
+    await sendMsg(`${LOC_PRE}${a.toFixed(6)},${b.toFixed(6)},${Math.round(c)}`);
+    toast('엄마·아빠에게 위치를 보냈어요 📍');
+  }, e => toast(e.code===1 ? '위치 허용을 눌러야 보낼 수 있어요. 휴대폰 설정에서 바꿀 수 있어요' : '위치를 못 찾았어요. 잠시 뒤 다시 해 봐요'),
+  { enableHighAccuracy:true, timeout:15000, maximumAge:30000 });
+}
+async function askLocation(){ await sendMsg(REQ_PRE); toast(`${S.data.family.kid_name}에게 위치를 물어봤어요`); }
+function locBanner(){
+  if (S.role!=='kid') return '';
+  if (LIVE.until > Date.now()) return liveKidBanner();
+  if (S.tab==='chat') return '';
+  let req=null, loc=0;
+  S.msgs.forEach(m=>{ if(m.body.startsWith(REQ_PRE)) req=m; if(m.sender==='kid' && m.body.startsWith(LOC_PRE)) loc=m.id; });
+  if (!req || req.id<loc || Date.now()-new Date(req.created_at) > 3*3600e3) return '';
+  return `<div class="locban"><span style="flex:1">📍 ${WHO[req.sender].n}가 지금 어디 있는지 물어봤어요</span><button class="btn pink sm" onclick="sendLocation()">보내기</button><button class="btn sm" onclick="chooseLive()">계속 공유</button></div>`;
+}
+
+/* ───────── 위치 공유 (정해진 시간 동안 자동으로) ─────────
+   웹앱이라 앱이 열려 있고 화면이 켜져 있는 동안만 보내진다. 화면이 꺼지면 멈추고, 다시 열면 이어서 보낸다.
+   저장공간에는 가장 최근 위치 하나만 덮어써서 남긴다(이동 기록 없음). */
+const LIVE = { until: ls.get('liveUntil', 0), watch: null, timer: null, last: null, lastSent: 0, wake: null };
+const distM = (a,b) => { const R=6371000, r=x=>x*Math.PI/180, dLa=r(b.lat-a.lat), dLo=r(b.lng-a.lng);
+  const h=Math.sin(dLa/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dLo/2)**2; return 2*R*Math.asin(Math.sqrt(h)); };
+function chooseLive(){
+  modal(`<div class="bigemoji">📍</div><h3>위치 공유하기</h3>
+    <p class="muted">정한 시간 동안 엄마·아빠가 내 위치를 볼 수 있어요.<br><b>앱을 켜 두면</b> 2분마다, 움직이면 바로 보내져요.</p>
+    <div class="chips" style="justify-content:center;margin-top:12px">${[[30,'30분'],[60,'1시간'],[120,'2시간']].map(([m,t])=>`<button class="btn pink" onclick="closeModal(true);startLive(${m})">${t}</button>`).join('')}</div>
+    <button class="btn gray block" style="margin-top:14px" onclick="closeModal(true)">취소</button>`);
+}
+async function startLive(min){
+  if (!navigator.geolocation) return toast('이 기기는 위치를 보낼 수 없어요');
+  toast('위치를 찾는 중… 📡');
+  navigator.geolocation.getCurrentPosition(async p => {
+    try{
+      await rpc('hq_set_live',{p_code:S.code,p_lat:p.coords.latitude,p_lng:p.coords.longitude,p_acc:Math.round(p.coords.accuracy),p_until_min:min});
+      LIVE.until = Date.now()+min*60000; ls.set('liveUntil', LIVE.until);
+      LIVE.last = {lat:p.coords.latitude,lng:p.coords.longitude}; LIVE.lastSent = Date.now();
+      await sendMsg(`📍 위치 공유를 시작했어요 (${min>=60?min/60+'시간':min+'분'}) — 앱을 켜 두면 계속 보내져요`);
+      runLive(); toast('위치 공유를 시작했어요 📍');
+    }catch(e){ toast('😥 '+e.message); }
+  }, e => toast(e.code===1 ? '위치 허용을 눌러야 공유할 수 있어요. 휴대폰 설정에서 바꿀 수 있어요' : '위치를 못 찾았어요. 잠시 뒤 다시 해 봐요'),
+  { enableHighAccuracy:true, timeout:15000, maximumAge:0 });
+}
+async function liveSend(lat,lng,acc,force){
+  if (LIVE.until <= Date.now()) return stopLive(true);
+  const moved = LIVE.last ? distM(LIVE.last,{lat,lng}) : 1e9;
+  if (!force && moved < 30 && Date.now()-LIVE.lastSent < 110000) return;
+  try{ await rpc('hq_set_live',{p_code:S.code,p_lat:lat,p_lng:lng,p_acc:Math.round(acc),p_until_min:0});
+    LIVE.last={lat,lng}; LIVE.lastSent=Date.now(); }catch(e){ if(/끝났/.test(e.message)) stopLive(true); }
+}
+function runLive(){
+  if (LIVE.watch!==null || LIVE.until <= Date.now() || !navigator.geolocation) return;
+  LIVE.watch = navigator.geolocation.watchPosition(p=>liveSend(p.coords.latitude,p.coords.longitude,p.coords.accuracy,false),
+    ()=>{}, { enableHighAccuracy:true, maximumAge:20000, timeout:30000 });
+  LIVE.timer = setInterval(()=>{ if (LIVE.until <= Date.now()) return stopLive(true);
+    navigator.geolocation.getCurrentPosition(p=>liveSend(p.coords.latitude,p.coords.longitude,p.coords.accuracy,true),()=>{},{enableHighAccuracy:true,maximumAge:30000,timeout:20000});
+    renderLiveBanner(); }, 120000);
+  keepAwake();
+}
+async function keepAwake(){ try{ if ('wakeLock' in navigator && document.visibilityState==='visible' && LIVE.until>Date.now()) LIVE.wake = await navigator.wakeLock.request('screen'); }catch{} }
+async function stopLive(auto){
+  if (LIVE.stopping || (!LIVE.until && LIVE.watch===null)) return;
+  LIVE.stopping = true; setTimeout(()=>LIVE.stopping=false, 5000);
+  if (LIVE.watch!==null) navigator.geolocation.clearWatch(LIVE.watch);
+  clearInterval(LIVE.timer); LIVE.watch=null; LIVE.timer=null; LIVE.until=0; ls.del('liveUntil');
+  try{ LIVE.wake && LIVE.wake.release(); }catch{} LIVE.wake=null;
+  try{ await rpc('hq_set_live',{p_code:S.code,p_lat:null,p_lng:null,p_acc:0,p_until_min:-1}); }catch{}
+  await sendMsg(auto ? '📍 위치 공유 시간이 끝났어요' : '📍 위치 공유를 끝냈어요');
+  render();
+}
+function liveKidBanner(){
+  const left = Math.max(0, Math.ceil((LIVE.until-Date.now())/60000));
+  return `<div class="locban" id="liveBan"><span style="flex:1">📍 위치 공유 중 · ${left}분 남음<br><span class="muted" style="font-family:inherit;font-size:12px">앱을 켜 두면 계속 보내져요</span></span><button class="btn gray sm" onclick="stopLive(false)">그만</button></div>`;
+}
+function renderLiveBanner(){ const b=$('#liveBan'); if(b) b.outerHTML = liveKidBanner(); }
+function agoText(iso){ const m = Math.round((Date.now()-new Date(iso))/60000); return m<1?'방금':m<60?`${m}분 전`:`${Math.floor(m/60)}시간 ${m%60}분 전`; }
+function liveCardHtml(){
+  const L = S.data.family.live_loc; if (!L || !L.lat || Date.now()-new Date(L.at) > 24*3600e3) return '';
+  const on = !L.stopped && new Date(L.until) > Date.now();
+  const n = S.data.family.kid_name;
+  const k = `https://map.kakao.com/link/map/${encodeURIComponent(n+' 위치')},${L.lat},${L.lng}`, g = `https://www.google.com/maps?q=${L.lat},${L.lng}`;
+  const stale = on && Date.now()-new Date(L.at) > 6*60000;
+  return `<div class="loccard" style="margin-top:14px;${on?'border-color:var(--pink)':''}"><div class="lt">📍 ${esc(n)} ${on?'위치 공유 중':'마지막 위치'}</div>
+    <div class="ls">${agoText(L.at)} · 오차 약 ${L.acc}m${on?` · ${Math.max(0,Math.ceil((new Date(L.until)-Date.now())/60000))}분 남음`:''}</div>
+    ${stale?`<div class="ls" style="color:var(--pink-d)">⚠️ 몇 분째 새 위치가 없어요. ${esc(n)}이(가) 앱을 닫았거나 화면이 꺼졌을 수 있어요.</div>`:''}
+    <div class="lb"><a href="${k}" target="_blank" rel="noopener">🗺️ 카카오맵</a><a href="${g}" target="_blank" rel="noopener">구글 지도</a></div></div>`;
+}
+
+/* ───────── 알림 (앱이 꺼져 있어도 가족방 메시지를 알려 줌) ───────── */
+const FN_URL = `${SB_URL}/functions/v1/hq-push`;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone===true;
+S.pushOn = ls.get('pushOn', false);
+function pushSupported(){ return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+function notifCardHtml(){
+  if (DEMO || S.pushOn) return '';
+  if (isIOS && !isStandalone) return `<div class="card" style="border:2px dashed var(--main)"><div class="j" style="font-size:17px">🔔 가족방 알림 받기</div>
+    <p class="muted" style="margin:6px 0 0">아이폰은 먼저 <b>Safari 아래 공유 버튼(□↑) → 홈 화면에 추가</b>를 누르고, 홈 화면에 생긴 <b>하람 퀘스트 아이콘</b>으로 열어서 알림을 켜 주세요.</p></div>`;
+  if (!pushSupported()) return '';
+  if (Notification.permission==='denied') return `<div class="card muted">🔕 알림이 막혀 있어요. 휴대폰 설정 → 앱(브라우저) → 알림에서 이 사이트 알림을 허용해 주세요.</div>`;
+  return `<div class="card" style="display:flex;gap:12px;align-items:center;border:2px dashed var(--main)"><div style="flex:1"><div class="j" style="font-size:17px">🔔 가족방 알림 켜기</div>
+    <div class="muted">${S.role==='kid'?'엄마·아빠가 메시지를 보내면 앱이 꺼져 있어도 알려 줘요':`${esc(S.data.family.kid_name)}이(가) 메시지나 위치를 보내면 알려 줘요`}</div></div>
+    <button class="btn sm" onclick="enablePush()">켜기</button></div>`;
+}
+const b64u = s => { const p='='.repeat((4-s.length%4)%4), b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from(b,c=>c.charCodeAt(0)); };
+async function pushKey(){ const r = await fetch(FN_URL,{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY},body:JSON.stringify({action:'key'})}); return (await r.json()).publicKey; }
+async function enablePush(silent){
+  try{
+    if (!pushSupported()) return silent || toast('이 브라우저는 알림을 지원하지 않아요');
+    const perm = silent ? Notification.permission : await Notification.requestPermission();
+    if (perm!=='granted'){ if(!silent) toast('알림을 허용해야 켤 수 있어요'); return; }
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey: b64u(await pushKey()) });
+    const j = sub.toJSON();
+    await rpc('hq_save_push',{p_code:S.code,p_role:S.role,p_pin:S.role==='kid'?null:S.pin,p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});
+    S.pushOn = true; ls.set('pushOn', true);
+    if (!silent){ toast('🔔 알림을 켰어요!'); render(); }
+  }catch(e){ if(!silent) toast('😥 알림을 켜지 못했어요: '+e.message); }
+}
+function pushNotify(){ if (DEMO) return; fetch(FN_URL,{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY},body:JSON.stringify({action:'notify',code:S.code,sender:S.role}),keepalive:true}).catch(()=>{}); }
+function inAppAlert(m){
+  if (S.tab==='chat' && document.visibilityState==='visible'){ beep([880,1175],.07); return; }
+  beep([880,1175,880],.08); try{ navigator.vibrate && navigator.vibrate([150,80,150]); }catch{}
+  toast(`💬 ${m.sender==='kid'?S.data.family.kid_name:WHO[m.sender].n}: ${msgPreview(m.body).slice(0,40)}`);
+}
+
 async function sendMsg(text){
   text = (text ?? $('#chatInput').value).trim(); if(!text) return;
   const pin = S.role==='kid' ? null : S.pin;
   try{ await rpc('hq_send',{p_code:S.code,p_sender:S.role,p_body:text,p_pin:pin}); if($('#chatInput')) $('#chatInput').value='';
+    pushNotify();
     await sync(); scrollTo(0,document.body.scrollHeight); }catch(e){ toast('😥 '+e.message); }
 }
 
@@ -885,8 +1048,16 @@ const Mock = (()=>{
 
 /* ───────── 시작 ───────── */
 if (location.hash.includes('join=') && S.code){ /* 이미 연결된 기기에서 링크를 열면 그대로 사용 */ location.hash=''; }
+if (!DEMO && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+if (location.hash==='#chat'){ S.tab='chat'; history.replaceState(null,'',location.pathname+location.search); }
 if (!S.code || !S.role) renderSetup();
-else { render(); sync(); startPolling(); startRealtime(); }
+else {
+  render(); sync(); startPolling(); startRealtime();
+  if (S.role==='kid' && LIVE.until > Date.now()) runLive();          // 위치 공유 중이었으면 이어서
+  if (S.pushOn) enablePush(true);                                      // 알림 등록 새로 고침
+}
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && S.role==='kid' && LIVE.until>Date.now()){ runLive(); keepAwake(); renderLiveBanner(); } });
+navigator.serviceWorker?.addEventListener('message', e=>{ if(e.data==='open-chat'){ go('chat'); } });
 </script>
 </body>
 </html>
