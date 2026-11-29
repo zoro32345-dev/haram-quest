@@ -458,3 +458,9 @@ revoke all on public.hq_photo from anon, authenticated;
 -- hq_get_exam(code, id)                                                                         (결과 보기)
 -- hq_grade_exam(code, pin, id, open_scores, comment) → XP = 점수+30, 코인 = 점수/4+10, 5레벨마다 +100 (부모)
 -- hq_sync 에 'exams' 요약(최근 40개) 추가. 실제 SQL은 마이그레이션 haram_quest_exam 참고
+
+-- ───────── Gemini AI 채점 (2026-11-29 추가) ─────────
+-- 부모가 앱(부모 탭 → 🤖 AI 채점)에 넣은 Gemini 키를 hq_secret('gemini:<가족id>')에만 보관. 앱으로는 끝 4자리만 돌려줌
+-- hq_set_ai_key(code, pin, key, model) / hq_ai_status(code)
+-- hq_exam.ai : 서술형 AI 채점 결과. 알림 서버 hq-ai(supabase/functions/hq-ai)가 Gemini 를 불러 저장
+-- hq_family.ai_day / ai_calls : 하루 80번 제한. 실제 SQL은 마이그레이션 haram_quest_ai_grading 참고
