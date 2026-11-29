@@ -1,0 +1,8 @@
+_test_photo.jpg
+*.jpg
+*.png
+*.local.*
+.env
+.claude/
+plan.md
+HANDOFF.md

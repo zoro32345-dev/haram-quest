@@ -1,0 +1,9 @@
+{
+  "name": "하람 퀘스트",
+  "short_name": "하람퀘스트",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#F4F1FF",
+  "theme_color": "#6C5CE7",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
