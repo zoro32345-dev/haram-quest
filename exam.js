@@ -27,10 +27,13 @@ function viewExamList(){
     <div class="muted">숫자·객관식은 바로 채점돼요. 서술형은 엄마·아빠가 채점하면 보상이 들어와요.</div></div>`;
   h += `<div class="h2">✏️ 연습문제</div>` + SETS.filter(s=>s.mode==='practice').map(card).join('');
   h += `<div class="h2">🏆 실전 모의고사</div>` + SETS.filter(s=>s.mode==='exam').map(card).join('');
+  const graded = ex.filter(e=>e.status==='graded').slice(0,5);
+  if (graded.length){ const avg = Math.round(graded.reduce((a,e)=>a+e.total/e.max_score*100,0)/graded.length);
+    h += `<div class="h2">🔮 최근 ${graded.length}회 평균 ${avg}점</div>` + predictHtml(avg, 100, 'gifted'); }
   if (ex.length){
     h += `<div class="h2">📊 내 기록</div><div class="card">` + ex.map(e=>`<div class="list-row" style="cursor:pointer" onclick="openExam(${e.id})">
       <div style="flex:1"><div class="j">${esc(e.set_name)}</div><div class="muted">${md(e.created_at)}${e.minutes?` · ${e.minutes}분`:''}</div></div>
-      ${e.status==='graded'?`<span class="j" style="font-size:20px;color:var(--main)">${e.total}<span class="muted">/${e.max_score}</span></span>`
+      ${e.status==='graded'?`<span style="text-align:right"><span class="j" style="font-size:20px;color:var(--main)">${e.total}<span class="muted">/${e.max_score}</span></span><br><span class="muted" style="font-size:12px">상위 약 ${fmtTop(estimate(Math.round(e.total/e.max_score*100)).top)}%</span></span>`
         :`<span class="tag" style="background:#FFF3CD">⏳ 서술형 채점 중</span>`}</div>`).join('') + `</div>`;
   }
   return h;
@@ -135,6 +138,8 @@ function viewExamDetail(){
       : `<div class="bigscore j">${e.auto_score}<small>/${e.max_score}</small></div><div class="tag" style="background:#FFF3CD">⏳ 자동 채점 점수 · ${e.open_ids.length?(EX.aiBusy?'🤖 AI가 서술형을 채점하는 중…':`서술형 ${e.open_ids.length}문제 채점 기다리는 중`):'엄마·아빠 확인 기다리는 중'}</div>`)
       : `<div class="bigscore j">${e.total}<small>/${e.max_score}</small></div><div class="j" style="color:#8a6500">🎁 +${e.xp} XP · +${e.coins} 코인</div>`}
     ${e.comment?`<div class="loccard" style="margin-top:12px;text-align:left"><div class="lt">💌 엄마·아빠 한마디</div><div>${esc(e.comment)}</div></div>`:''}</div>`;
+  if (!pending) h += predictHtml(e.total, e.max_score, 'gifted');
+  else if (aiDone(e) || !e.open_ids.length) h += predictHtml(e.auto_score + aiSum(e), e.max_score, 'gifted', '이 점수라면? (확인 전 점수)');
   if (grading) h += `<div class="card" style="border:2px solid var(--pink)"><div class="j">👨‍👩‍👧 부모 채점 모드</div><div class="muted">${aiDone(e)?'🤖 AI 점수가 미리 들어가 있어요. 살펴보고 필요하면 고친 뒤':'서술형 문제마다 채점 기준을 보고 0~16점을 넣은 뒤'} 맨 아래 <b>채점 완료</b>를 누르면 보상이 들어가요.</div>
     ${e.open_ids.length ? (S.ai&&S.ai.on ? `<button class="btn sm" style="margin-top:10px;background:#7A3FC0;box-shadow:0 4px 0 #5B2B94" ${EX.aiBusy?'disabled':''} onclick="aiGrade(${e.id})">${EX.aiBusy?'🤖 채점하는 중…':aiDone(e)?'🤖 AI로 다시 채점':'🤖 AI로 채점하기'}</button>`
       : `<div class="muted" style="margin-top:8px">💡 부모 탭 → 🤖 AI 채점에서 Gemini 키를 넣으면 AI가 먼저 채점해 줘요.</div>`) : ''}</div>`;

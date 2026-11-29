@@ -15,6 +15,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="exam-data.js"></script>
+<script src="predict.js"></script>
 <script src="exam.js"></script>
 <script src="growth.js"></script>
 <script src="bull-data.js"></script>
@@ -244,6 +245,14 @@ table.pz{border-collapse:collapse;margin:6px auto}table.pz td{border:2px solid c
 /* 4×4 칸일 때 2×2 묶음 굵은 선 */
 table.pz tr:nth-child(2):nth-last-child(3) td{border-bottom-width:5px}
 table.pz td:nth-child(2):nth-last-child(3){border-right-width:5px}
+/* 참고용 추정 */
+.predict{border:2px dashed #A77BDB;background:#F6F0FD;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;margin:14px 0;text-align:left}
+.ptitle{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pbadge{font-family:Jua;font-size:12px;color:#fff;background:#7A3FC0;padding:2px 9px;border-radius:999px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.pitem{background:#fff;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.pitem .k{font-size:12px;color:var(--sub)}.pitem .v{font-family:Jua;font-size:21px;color:#7A3FC0;line-height:1.25;word-break:keep-all}.pitem .s{font-size:12px;color:var(--sub)}
+.predict .fine{font-size:12px;color:var(--sub);margin:0;line-height:1.5}
 .aibox{background:#F7F1FF;border:1.5px solid #D9C6F5;border-radius:12px;padding:10px 12px;margin-top:8px;font-size:14px;display:flex;flex-direction:column;gap:6px;line-height:1.55}
 .aiparts{display:flex;flex-wrap:wrap;gap:6px}.aiparts span{background:#fff;border-radius:8px;padding:2px 8px;font-size:12px}
 .checks{list-style:none;padding:0;margin:6px 0 0;font-size:14px}.checks .y{color:var(--green)}.checks .n{color:var(--red)}

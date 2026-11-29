@@ -128,6 +128,8 @@ function viewBull(){
   h += `<div class="h2">🔥 최근 2주</div><div class="card"><div class="dots">${last14.map(d=>{ const x=days.find(y=>y.day===d); const dt=new Date(d+'T00:00:00');
     return `<div class="dot ${x?'ok':''} ${d===today()?'td':''}" title="${d}"><span>${x?Math.round(x.correct/x.done*100)+'%':''}</span><b>${DOW[dt.getDay()]}</b></div>`; }).join('')}</div>
     <div class="muted" style="margin-top:6px">미션 완료 ${days.filter(d=>last14.includes(d.day)).length}일 · 지금까지 푼 문제 ${bLogs().length}개</div></div>`;
+  if (mocks.length){ const rec = mocks.slice(-3), avg = Math.round(rec.reduce((a,m)=>a+m.score/m.max*100,0)/rec.length);
+    h += `<div class="h2">🔮 최근 ${rec.length}회 평균 ${avg}점이라면?</div>` + predictHtml(avg, 100, 'bull', '황소 레벨테스트 예측'); }
   if (mocks.length) h += `<div class="h2">📈 모의고사 기록</div><div class="card">${mocks.slice(-6).reverse().map(m=>`<div class="list-row"><span class="muted">${md(m.at)}</span><div style="flex:1"><div class="abar"><i style="width:${m.score/m.max*100}%;background:linear-gradient(90deg,#FDCB6E,#E17055)"></i></div></div><b class="j">${Math.round(m.score/m.max*100)}점</b></div>`).join('')}</div>`;
   const genLeft = (B.data.gen||[]).filter(g=>!bAttempts()['g'+g.id]).length;
   h += `<div class="h2">🤖 AI 새 문제</div><div class="card"><div class="muted">문제은행 ${ (window.BULL_BANK||[]).length }문제 + AI가 만든 문제 ${ (B.data.gen||[]).length }개 (안 푼 문제 ${genLeft}개)</div>
@@ -287,6 +289,7 @@ function viewBullMockResult(){
     <div class="bigscore j">${pct}<small>점</small></div><div class="muted">${m.res.filter(x=>x.ok).length}/${m.res.length}문제 · ${m.minutes}분</div>
     ${m.xp?`<div class="j" style="color:#8a6500">🎁 +${m.xp} XP · +${m.coins} 코인</div>`:'<div class="muted">모의고사 보상은 3일에 한 번 받아요</div>'}
     <p>${pct>=80?'황소 실전 수준에 가까워요! 🐂🔥':pct>=60?'좋아요! 틀린 유형만 잡으면 돼요 💪':'실전은 원래 어려워요. 영역별로 차근차근 올라가요 ✨'}</p></div>
+    ${predictHtml(m.score, m.max, 'bull')}
     <div class="h2">영역별</div><div class="card">${B_AREAS.map(a=>{ const x=m.per[a.k]||[0,0]; return `<div class="sbar"><span class="j" style="font-size:14px">${a.e} ${a.n}</span><div class="sbt"><i style="width:${x[1]?x[0]/x[1]*100:0}%;background:var(--main)"></i></div><b>${x[0]}/${x[1]}</b></div>`; }).join('')}</div>
     <div class="h2">틀린 문제 풀이</div>`;
   h += m.res.filter(x=>!x.ok).map(x=>`<div class="card q2"><div class="qhead"><span class="chip" style="--c:#636E72">${bArea(x.p.area).e} ${bArea(x.p.area).n}</span><span class="lvb" style="background:${B_LVC[x.p.level]}">L${x.p.level}</span></div>
