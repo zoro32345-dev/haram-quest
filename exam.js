@@ -177,7 +177,7 @@ async function gradeExam(){
   if (miss.length && !await confirmBox(`<h3>점수를 안 넣은 문제가 ${miss.length}개 있어요</h3><p class="muted">안 넣은 문제는 0점으로 채점돼요.</p>`,'그대로 채점','btn green')) return;
   try{
     const r = await rpc('hq_grade_exam',{p_code:S.code,p_pin:pin,p_id:e.id,p_open_scores:EX.scores,p_comment:$('#exComment')?.value||''});
-    toast(`채점 완료! ${r.total}점 · +${r.xp} XP · +${r.coins} 코인 🎉`); beep();
+    toast(`채점 완료! ${r.total}점 · +${r.xp} XP · +${r.coins} 코인 🎉`); beep(); if (r.level_after > S.data.family.level) pushNotify('kid');
     await sync(); openExam(e.id);
   }catch(err){ toast('😥 '+err.message); }
 }

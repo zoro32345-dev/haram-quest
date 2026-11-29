@@ -464,3 +464,11 @@ revoke all on public.hq_photo from anon, authenticated;
 -- hq_set_ai_key(code, pin, key, model) / hq_ai_status(code)
 -- hq_exam.ai : 서술형 AI 채점 결과. 알림 서버 hq-ai(supabase/functions/hq-ai)가 Gemini 를 불러 저장
 -- hq_family.ai_day / ai_calls : 하루 80번 제한. 실제 SQL은 마이그레이션 haram_quest_ai_grading 참고
+
+-- ───────── 응원 편지 · 성장 앨범 · 단어 보너스 (2026-11-29 추가) ─────────
+-- hq_letter  : 부모가 "Lv.N에 도착하면 열리는 편지". hq_sync 는 열린 편지만 내용을 보냄(안 열린 건 레벨·보낸 사람만)
+-- hq_levelup : 레벨마다 성장 카드(그동안 퀘스트 수·공부 분·많이 한 과목·모의고사 수)
+-- hq_on_level(fid, from, to) : 성장 카드 기록 + 가족방 "레벨 업!" 소식. hq_review_task / hq_grade_exam 에서 부름
+-- hq_write_letter / hq_delete_letter / hq_letters_parent (부모 PIN 필요)
+-- hq_add_task : 제목에 단어·voca·word 가 있으면 XP·코인 1.5배 (30분 → 90 XP, 22코인)
+-- 실제 SQL은 마이그레이션 haram_quest_letters_growth, haram_quest_word_bonus 참고
