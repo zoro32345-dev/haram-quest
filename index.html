@@ -147,7 +147,20 @@ input,select,textarea{font:inherit;color:inherit}
 .msg .tm{font-size:11px;color:var(--sub);margin:3px 6px 0}
 .msg.me{align-self:flex-end;align-items:flex-end}
 .msg.me .bub{background:var(--main);color:#fff;border-radius:18px 18px 6px 18px;box-shadow:0 2px 0 var(--main-d)}
-.msg.mom .bub{background:#FFE9F2}.msg.dad .bub{background:#E5F4FF}
+.msg.mom .bub{background:#FFE9F2}.msg.dad .bub{background:#E5F4FF}.msg.bom .bub{background:#FFF4D6}
+.bomface{vertical-align:middle;display:inline-block}
+.who .bomface{margin-right:2px}
+/* 봄이 기기: 큰 글씨·큰 버튼, 아래 메뉴 없음 */
+body.bommode{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+body.bommode .chat{padding-bottom:16px}
+body.bommode .msg .bub{font-size:20px}
+body.bommode .chatbar{bottom:0}
+.bompanel{padding:6px 0 14px}
+.bomgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bomgrid button{background:#fff;border-radius:20px;padding:16px 8px;font-size:20px;box-shadow:0 4px 0 #F3D9A4;border:2px solid #FFE2A8}
+.bomgrid button:active{transform:translateY(3px);box-shadow:0 1px 0 #F3D9A4}
+.bomstick{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:10px}
+.bomstick button{background:#fff;border-radius:16px;font-size:34px;padding:8px 0;box-shadow:0 3px 0 var(--line)}
 .datesep{align-self:center;font-size:12px;color:var(--sub);background:#E8E4FB;border-radius:99px;padding:3px 10px}
 .chatbar{position:fixed;left:0;right:0;bottom:calc(72px + env(safe-area-inset-bottom));background:var(--bg);padding:8px 0;border-top:1px solid var(--line);z-index:15}
 .chatbar .wrap{display:flex;gap:8px;align-items:flex-end}
@@ -288,7 +301,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
 /* 시작 화면 */
 .setup{max-width:460px;margin:0 auto;padding:calc(30px + env(safe-area-inset-top)) 16px 30px;text-align:center}
 .logo{font-family:Jua;font-size:42px;color:var(--main);margin:8px 0 0}
-.roles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.roles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .roles button{background:#fff;border-radius:18px;padding:14px 4px;font-size:16px;box-shadow:0 3px 0 var(--line);display:flex;flex-direction:column;align-items:center;gap:4px}
 .roles button span{font-size:40px}
 .roles button.on{outline:3px solid var(--main)}
@@ -333,7 +346,7 @@ const subjColor = n => (SUBJECTS.find(s=>s.n===n)||{c:'#636E72'}).c;
 const MINUTES = [10,15,20,30,40,50,60];
 const FACES = ['😀','😎','🤓','🥳','😺','🦸','🧙','🥷','🤠','😇','🐯','🐼'];
 const TITLES = [[1,'새싹 모험가'],[3,'견습 기사'],[5,'공부 전사'],[8,'지식 마법사'],[12,'별빛 현자'],[16,'전설의 학자'],[20,'공부의 신']];
-const WHO = {kid:{e:'🧒',n:''},mom:{e:'👩',n:'엄마'},dad:{e:'👨',n:'아빠'}};
+const WHO = {kid:{e:'🧒',n:''},mom:{e:'👩',n:'엄마'},dad:{e:'👨',n:'아빠'},bom:{e:'',n:'봄'}};
 
 /* ───────── 작은 도구 ───────── */
 const $ = s => document.querySelector(s);
@@ -563,7 +576,7 @@ function renderSetup(step='start', extra={}){
   let role = preRole || (step==='made' ? 'mom' : '');
   document.querySelectorAll('.roles button').forEach(b=>b.onclick=()=>{ role=b.dataset.r;
     document.querySelectorAll('.roles button').forEach(x=>x.classList.toggle('on',x===b));
-    $('#jPinWrap')?.classList.toggle('hidden', role==='kid'); });
+    $('#jPinWrap')?.classList.toggle('hidden', role!=='mom' && role!=='dad'); });
   if ($('#cGo')) $('#cGo').onclick = async ()=>{
     const n=$('#cName').value.trim(), p=$('#cPin').value.trim(), p2=$('#cPin2').value.trim();
     if(!/^\d{4,8}$/.test(p)) return toast('PIN은 숫자 4~8자리로 해 주세요');
@@ -575,7 +588,7 @@ function renderSetup(step='start', extra={}){
     if (!code) return toast('가족 코드를 넣어 주세요');
     if (!role) return toast('누구 기기인지 골라 주세요');
     let pin = null;
-    if (role!=='kid'){ pin = step==='made' ? S.pin : $('#jPin').value.trim();
+    if (role==='mom' || role==='dad'){ pin = step==='made' ? S.pin : $('#jPin').value.trim();
       try{ if(!await rpc('hq_check_pin',{p_code:code,p_pin:pin})) return toast('PIN이 달라요'); }catch(e){ return toast('😥 '+e.message); } }
     else { try{ await rpc('hq_sync',{p_code:code,p_since:0}); }catch(e){ return toast('😥 '+e.message); } }
     ls.set('code',code); ls.set('role',role); if(pin) ls.set('pin',pin); else ls.del('pin');
@@ -584,15 +597,36 @@ function renderSetup(step='start', extra={}){
 function rolesHtml(sel){ return `<div class="roles">
   <button data-r="kid" class="${sel==='kid'?'on':''}"><span>🧒</span>하람이</button>
   <button data-r="mom" class="${sel==='mom'?'on':''}"><span>👩</span>엄마</button>
-  <button data-r="dad" class="${sel==='dad'?'on':''}"><span>👨</span>아빠</button></div>`; }
+  <button data-r="dad" class="${sel==='dad'?'on':''}"><span>👨</span>아빠</button>
+  <button data-r="bom" class="${sel==='bom'?'on':''}"><span>${bomFace(40)}</span>봄이</button></div>`; }
+
+/* 봄이(하람이 여동생, 취학 전) — 긴 머리 캐릭터. 가족방에만 참여 */
+function bomFace(px=24){ return `<svg class="bomface" viewBox="0 0 64 64" width="${px}" height="${px}" aria-label="봄이" role="img">
+  <path d="M9 32C9 9 55 9 55 32L58 57Q51 63 45 57L45 42L19 42L19 57Q13 63 6 57Z" fill="#6B3E26"/>
+  <circle cx="32" cy="31" r="16" fill="#FFE0C7"/>
+  <path d="M14 31C11 7 53 7 50 31C46 22 40 19 33 23C28 18 20 21 14 31Z" fill="#7A4630"/>
+  <circle cx="26" cy="33" r="2.2" fill="#3B2A20"/><circle cx="38" cy="33" r="2.2" fill="#3B2A20"/>
+  <ellipse cx="22" cy="38" rx="3" ry="1.8" fill="#FFB3C1"/><ellipse cx="42" cy="38" rx="3" ry="1.8" fill="#FFB3C1"/>
+  <path d="M28 39Q32 43 36 39" stroke="#C0504D" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+  <path d="M44 14L51 10L50 18Z M44 14L50 21L43 20Z" fill="#FD79A8"/><circle cx="45" cy="15.5" r="2.2" fill="#E84393"/>
+</svg>`; }
+const BOM_QUICK = ['사랑해요 ❤️','보고 싶어요 🥺','배고파요 🍚','언제 와요? 🏠','오빠 최고 👍','안아 주세요 🤗','놀아 주세요 🧸','졸려요 😴'];
+const BOM_STICK = ['😀','😂','😍','👍','🎉','🐰','🌸','⭐','❤️','🍓'];
+function bomPanel(){
+  return `<div class="bompanel"><div class="bomgrid">${BOM_QUICK.map(q=>`<button onclick="sendMsg(this.textContent)">${q}</button>`).join('')}</div>
+    <div class="bomstick">${BOM_STICK.map(e=>`<button onclick="sendMsg('${e}')">${e}</button>`).join('')}</div></div>`;
+}
 
 /* ───────── 메인 화면 ───────── */
 function render(){
   if (!S.data){ $('#app').innerHTML = `<div class="setup"><div class="bigemoji">⏳</div><p class="j">불러오는 중…</p></div>`; return; }
   const f = S.data.family;
+  if (S.role==='bom') S.tab = 'chat';                 // 봄이 기기는 가족방만
+  document.body.classList.toggle('bommode', S.role==='bom');
   const keepScroll = S.tab!=='chat' ? scrollY : null;
   const draft = $('#chatInput')?.value; const titleDraft = $('#qTitle')?.value;
-  const top = `<div class="top">${DEMO?'<div class="demo-banner" style="margin:-10px 0 8px">체험 모드</div>':''}<div class="wrap">
+  const top = S.role==='bom' ? `<div class="top"><div class="wrap"><div class="name">${bomFace(34)} 봄이네 가족방</div><span class="pill">💬 엄마·아빠·${esc(f.kid_name)} 오빠</span></div></div>`
+  : `<div class="top">${DEMO?'<div class="demo-banner" style="margin:-10px 0 8px">체험 모드</div>':''}<div class="wrap">
     <div class="name">${faceMini()} ${esc(f.kid_name)} <span style="font-size:15px;opacity:.85">Lv.${f.level}</span></div>
     <span class="pill coin">🪙 ${f.coins}</span>
     ${S.role==='kid'?`<button class="iconbtn" title="부모 모드" onclick="toggleParent()">${isParentMode()?'🔓':'🔒'}</button>`:`<span class="pill">${WHO[S.role].e} ${WHO[S.role].n}</span>`}
@@ -609,6 +643,7 @@ function render(){
   if (keepScroll!==null) scrollTo(0, keepScroll);
 }
 function renderNav(){
+  if (S.role==='bom'){ document.querySelector('.nav')?.remove(); return; }
   const unread = S.msgs.filter(m=>m.id>S.lastRead && m.sender!==S.role).length;
   const pend = S.data.tasks.filter(t=>t.status==='done').length + S.data.purchases.filter(p=>p.status==='pending').length + (S.data.exams||[]).filter(e=>e.status==='pending').length;
   const tabs = [['home','🏠','홈'],['plan','🗺️','계획'],['shop','🛒','상점'],['chat','💬','채팅']];
@@ -783,13 +818,15 @@ async function equip(k,v){ await act('hq_equip',{p_code:S.code,p_kind:k,p_value:
 /* 채팅 */
 function viewChat(){
   const me = S.role; let last='';
-  let h = `${S.role!=='kid'?liveCardHtml():''}${notifCardHtml()}<div class="chat" id="chat">`;
+  let h = `${S.role==='mom'||S.role==='dad'?liveCardHtml():''}${notifCardHtml()}<div class="chat" id="chat">`;
   if (!S.msgs.length) h += `<div class="empty">💬 가족끼리만 쓰는 채팅방이에요</div>`;
   S.msgs.forEach(m=>{ const d=ymd(new Date(m.created_at));
     if (d!==last){ last=d; const x=new Date(m.created_at); h+=`<div class="datesep">${x.getMonth()+1}월 ${x.getDate()}일 ${DOW[x.getDay()]}요일</div>`; }
     const who = m.sender==='kid' ? (S.data.family.kid_name) : WHO[m.sender].n;
-    h += `<div class="msg ${m.sender===me?'me':m.sender}">${m.sender===me?'':`<div class="who">${m.sender==='kid'?faceMini():WHO[m.sender].e} ${esc(who)}</div>`}
+    h += `<div class="msg ${m.sender===me?'me':m.sender}">${m.sender===me?'':`<div class="who">${m.sender==='kid'?faceMini():m.sender==='bom'?bomFace(20):WHO[m.sender].e} ${esc(who)}</div>`}
       ${bubbleHtml(m)}<div class="tm">${fmtTime(m.created_at)}</div></div>`; });
+  if (me==='bom') h += `</div>${bomPanel()}<div class="chatbar"><div class="wrap"><textarea id="chatInput" placeholder="글자로 쓰기" maxlength="500" rows="1"></textarea><button class="btn" id="sendBtn">보내기</button></div></div>`;
+  if (me==='bom') return h;
   h += `</div><div class="chatbar">${me==='kid'?`<div class="quick"><button class="locq" onclick="sendLocation()">📍 내 위치 보내기</button><button class="locq" onclick="chooseLive()">📍 위치 계속 공유</button>${['숙제 다 했어요! 📚','확인해 주세요 🙏','도와주세요 😢','사랑해요 ❤️','배고파요 🍚','언제 와요? 🏠'].map(q=>`<button onclick="sendMsg(this.textContent)">${q}</button>`).join('')}</div>`:
     `<div class="quick"><button class="locq" onclick="askLocation()">📍 지금 어디야?</button>${['잘했어! 👍','최고야 🌟','사랑해 ❤️','곧 갈게 🏠','확인했어 ✅','힘내 💪'].map(q=>`<button onclick="sendMsg(this.textContent)">${q}</button>`).join('')}</div>`}
     <div class="wrap"><textarea id="chatInput" placeholder="메시지 보내기" maxlength="500" rows="1"></textarea><button class="btn" id="sendBtn">보내기</button></div>
@@ -923,7 +960,7 @@ function notifCardHtml(){
   if (!pushSupported()) return '';
   if (Notification.permission==='denied') return `<div class="card muted">🔕 알림이 막혀 있어요. 휴대폰 설정 → 앱(브라우저) → 알림에서 이 사이트 알림을 허용해 주세요.</div>`;
   return `<div class="card" style="display:flex;gap:12px;align-items:center;border:2px dashed var(--main)"><div style="flex:1"><div class="j" style="font-size:17px">🔔 가족방 알림 켜기</div>
-    <div class="muted">${S.role==='kid'?'엄마·아빠가 메시지를 보내면 앱이 꺼져 있어도 알려 줘요':`${esc(S.data.family.kid_name)}이(가) 메시지나 위치를 보내면 알려 줘요`}</div></div>
+    <div class="muted">${S.role==='kid'?'엄마·아빠가 메시지를 보내면 앱이 꺼져 있어도 알려 줘요':S.role==='bom'?'엄마·아빠·오빠가 메시지를 보내면 알려 줘요':`${esc(S.data.family.kid_name)}이(가) 메시지나 위치를 보내면 알려 줘요`}</div></div>
     <button class="btn sm" onclick="enablePush()">켜기</button></div>`;
 }
 const b64u = s => { const p='='.repeat((4-s.length%4)%4), b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from(b,c=>c.charCodeAt(0)); };
@@ -1001,7 +1038,7 @@ function viewParent(){
 
   const base = location.href.split('#')[0].split('?')[0] + (DEMO?'?demo':'');
   h += `<div class="h2">📱 기기 연결</div><div class="card"><div class="muted">우리 가족 코드</div><div class="codebox" style="margin:6px 0 12px;text-align:center">${esc(S.code)}</div>
-    <div class="seg" style="margin:0 0 12px">${[['kid','🧒 하람이 기기'],['mom','👩 엄마'],['dad','👨 아빠']].map(([r,n])=>`<button class="${(S.qrRole||'kid')===r?'on':''}" onclick="S.qrRole='${r}';render()">${n}</button>`).join('')}</div>
+    <div class="seg" style="margin:0 0 12px">${[['kid','🧒 하람이'],['bom','👧 봄이'],['mom','👩 엄마'],['dad','👨 아빠']].map(([r,n])=>`<button class="${(S.qrRole||'kid')===r?'on':''}" onclick="S.qrRole='${r}';render()">${n}</button>`).join('')}</div>
     <div style="display:grid;place-items:center"><div id="qr" style="background:#fff;padding:10px;border-radius:12px"></div></div>
     <p class="muted" style="text-align:center">연결할 기기의 카메라로 QR을 찍으면 바로 열려요.${(S.qrRole||'kid')!=='kid'?'<br>엄마·아빠 기기는 PIN을 한 번 넣어야 해요.':''}</p>
     <button class="btn gray block" onclick="copyLink()">🔗 연결 링크 복사</button></div>`;

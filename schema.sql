@@ -481,3 +481,7 @@ revoke all on public.hq_photo from anon, authenticated;
 -- 함수: hq_bull_get, hq_bull_answer, hq_bull_set_diag, hq_bull_set_target(부모), hq_bull_finish, hq_bull_mock_submit, hq_bull_report
 -- 보상: 정답 L1 10·L2 15·L3 20·L4 30 XP(힌트 절반) + 완주 50, 하루 최대 500 XP / 모의고사 점수×2+50 XP (3일에 한 번)
 -- 실제 SQL은 마이그레이션 haram_quest_bull 참고. 문제은행은 bull/*.json → node build-bull.js → bull-data.js
+
+-- ───────── 봄이 (2026-11-30 추가) ─────────
+-- 하람이 여동생(취학 전). 가족방에만 참여. hq_message.sender / hq_push.role 에 'bom' 추가 (PIN 없이 보냄)
+-- 실제 SQL은 마이그레이션 haram_quest_bom 참고. 알림 서버 hq-push 도 'bom'(👧 봄) 지원

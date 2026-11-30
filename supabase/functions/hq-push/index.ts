@@ -27,7 +27,7 @@ async function vapid(): Promise<Keys> {
   return (cached = again.data!.value as Keys);
 }
 
-const WHO: Record<string, string> = { mom: "👩 엄마", dad: "👨 아빠" };
+const WHO: Record<string, string> = { mom: "👩 엄마", dad: "👨 아빠", bom: "👧 봄" };
 const preview = (b: string) =>
   b.startsWith("📍위치|") ? "📍 지금 위치를 보냈어요" : b.startsWith("📍요청|") ? "📍 지금 어디야?" : b.slice(0, 120);
 
@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
     const { action, code, sender } = await req.json();
     const keys = await vapid();
     if (action === "key") return json({ publicKey: keys.publicKey });
-    if (action !== "notify" || typeof code !== "string" || !["kid", "mom", "dad"].includes(sender)) {
+    if (action !== "notify" || typeof code !== "string" || !["kid", "mom", "dad", "bom"].includes(sender)) {
       return json({ error: "bad request" }, 400);
     }
     const { data: fam } = await sb.from("hq_family").select("id, kid_name").eq("code", code).maybeSingle();
