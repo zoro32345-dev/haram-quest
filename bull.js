@@ -116,7 +116,7 @@ function viewBull(){
     ${ms.rewarded?`<div class="j" style="color:var(--green)">✅ 오늘 미션 완료! 내일 또 만나요 🐂</div><button class="btn gray block" style="margin-top:10px" onclick="bChooseFree()">더 풀어 보기 (연습)</button>`
       : `<button class="btn block" onclick="bStartMission()">${ms.done?'이어서 풀기':'미션 시작'} · 약 60분</button>
          <div class="muted" style="margin-top:6px">오답 복습 · 영역별 내 레벨 · 한 단계 위 도전 · 다 풀면 보상!</div>`}</div>`;
-  h += `<div class="h2">📊 영역별 실력</div><div class="card">${B_AREAS.map(a=>{ const w=bAreaWindow(a.k), acc=bAcc(a.k), L=bLevelFor(a.k);
+  h += `<div class="h2">📊 영역별 실력 <small><button class="btn gray sm" onclick="bRetakeDiag()">🔁 진단평가 다시 보기</button></small></div><div class="card">${B_AREAS.map(a=>{ const w=bAreaWindow(a.k), acc=bAcc(a.k), L=bLevelFor(a.k);
     return `<div class="arow"><span class="ae">${a.e}</span><div style="flex:1;min-width:0"><div style="display:flex;gap:6px;align-items:center"><span class="j">${a.n}</span>
       <span class="lvb" style="background:${B_LVC[L]}">L${L} ${B_LV[L]}</span>${w.L<L?'':''}</div>
       <div class="abar"><i style="width:${w.n?w.ok/8*100:0}%"></i></div>
@@ -157,8 +157,23 @@ function bStart(mode, pids, opts={}){
   if (mode==='daily'){ const done = new Set(bLogs().filter(l=>l.day===today() && (l.mode==='daily'||l.mode==='review')).map(l=>l.pid)); const k = list.findIndex(p=>!done.has(p.pid)); B.run.i = k<0?0:k; list.forEach(p=>{ if(done.has(p.pid)){ B.run.checked[p.pid]=true; B.run.ok[p.pid]=bLogs().filter(l=>l.pid===p.pid&&l.day===today()).at(-1)?.c; } }); }
   bRender(); scrollTo(0,0); bTick();
 }
-function bStartDiag(){ const ids = B_AREAS.flatMap(a=>[1,2,3].map(L=>{ const d=(window.BULL_BANK||[]).find(p=>p.area===a.k&&p.level===L&&p.diag) || (window.BULL_BANK||[]).find(p=>p.area===a.k&&p.level===L); return d && d.id; })).filter(Boolean);
-  bStart('diag', ids, {title:'진단평가'}); }
+function bStartDiag(retake){
+  const bank = window.BULL_BANK||[], att = bAttempts(), used = new Set();
+  const ids = B_AREAS.flatMap(a=>[1,2,3].map(L=>{
+    let d = null;
+    if (retake){ // 다시 볼 때는 이미 답을 본 문제 말고, 같은 영역·레벨의 안 푼 문제로
+      const pool = bank.filter(p=>p.area===a.k && p.level===L && p.type==='num' && !att[p.id] && !used.has(p.id));
+      d = pool[Math.floor(Math.random()*pool.length)] || bank.find(p=>p.area===a.k && p.level===L && !att[p.id] && !used.has(p.id));
+    }
+    d = d || bank.find(p=>p.area===a.k&&p.level===L&&p.diag) || bank.find(p=>p.area===a.k&&p.level===L);
+    if (d) used.add(d.id); return d && d.id; })).filter(Boolean);
+  bStart('diag', ids, {title: retake ? '진단평가 다시 보기' : '진단평가'}); }
+async function bRetakeDiag(){
+  const pin = await needParent(); if (!pin) return;
+  if (!await confirmBox(`<div class="bigemoji">🔁</div><h3>진단평가를 다시 볼까요?</h3>
+    <p>이번에는 <b>처음 보는 새 문제 18개</b>로 봐요.<br><span class="muted">다 풀면 영역별 시작 레벨이 새로 정해지고, 오늘 미션도 새 레벨로 다시 만들어져요. 중간에 나가면 예전 결과가 그대로 남아요.</span></p>`,'다시 보기','btn gold')) return;
+  bStartDiag(true);
+}
 function bStartMission(){ const ms = bMission(); bStart('daily', ms.ids, {title:'오늘의 미션'}); }
 function bStartReview(){ const due = bWrongs().filter(w=>w.isDue).map(w=>w.pid); const all = bWrongs().map(w=>w.pid);
   const ids = (due.length?due:all).slice(0,10); if(!ids.length) return toast('오답노트가 비어 있어요! 👍'); bStart('review', ids, {title: due.length?'오답 복습':'오답 미리 복습'}); }
@@ -265,13 +280,13 @@ const bCheer = r => r>=0.9 ? '완벽해! 황소가 기다리고 있어 🐂🔥'
 async function bFinishDiag(){
   const r=B.run, diag={}; const per={};
   B_AREAS.forEach(a=>{ const c = r.list.filter(p=>p.area===a.k && r.ok[p.pid]).length; per[a.k]=c; diag[a.k] = c<=1 ? 1 : c===2 ? 2 : 3; });
-  B.run=null;
+  const retake = r.title.includes('다시'); B.run=null;
   try{ await rpc('hq_bull_set_diag',{p_code:S.code,p_diag:diag}); }catch(e){ toast('😥 '+e.message); }
   await bLoad(); bRender(); scrollTo(0,0); beep([523,659,784],.1); confetti(120);
   modal(`<div class="bigemoji">🐂</div><h3>진단평가 끝!</h3><p class="muted">영역마다 시작 레벨을 정했어요</p>
     <div style="text-align:left">${B_AREAS.map(a=>`<div class="list-row"><span>${a.e}</span><span style="flex:1">${a.n}</span><span class="muted">${per[a.k]}/3</span><span class="lvb" style="background:${B_LVC[diag[a.k]]}">L${diag[a.k]} ${B_LV[diag[a.k]]}</span></div>`).join('')}</div>
     <p class="muted">내일부터 매일 10문제 미션이 기다려요. 오늘 바로 시작해도 좋아!</p><div class="row"><button class="btn" onclick="closeModal(true)">좋아!</button></div>`);
-  if (S.role==='kid') sendMsg(`🐂 황소 도전 진단평가를 마쳤어요! ${Object.values(per).reduce((a,b)=>a+b,0)}/18 맞혔어요`);
+  if (S.role==='kid') sendMsg(`🐂 황소 도전 진단평가를 ${retake?'다시 봤어요':'마쳤어요'}! ${Object.values(per).reduce((a,b)=>a+b,0)}/18 맞혔어요`);
 }
 async function bSubmitMock(auto){
   const r=B.run; if(!r) return; bSaveInput();
