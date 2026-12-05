@@ -24,7 +24,14 @@ function bAll(){
 const bById = pid => bAll().find(p=>p.pid===pid);
 
 /* ── 기록 분석 ── */
-function bLogs(){ return (B.data?.logs||[]).map(r=>({pid:r[0],c:!!r[1],day:r[2],mode:r[3],area:r[4],level:r[5],hint:!!r[6]})); }
+function bLogs(){ return (B.data?.logs||[]).map(r=>({pid:r[0],c:!!r[1],day:r[2],mode:r[3],area:r[4],level:r[5],hint:!!r[6],at:r[7]})); }
+/* 풀고 있는 진단평가: 마지막으로 진단을 끝낸 시각(diag_at) 뒤의 진단 기록. 칸(영역×레벨)마다 가장 최근 답을 씀 */
+function bDiagProgress(){
+  const since = B.data?.state?.diag_at ? new Date(B.data.state.diag_at).getTime() : 0, done = {};
+  bLogs().filter(l=>l.mode==='diag' && l.level<=3 && (!since || (l.at && new Date(l.at).getTime() > since)))
+    .forEach(l=>{ done[l.area+'-'+l.level] = {pid:l.pid, c:l.c}; });
+  return { done, n: Object.keys(done).length };
+}
 function bAttempts(){ const m={}; bLogs().forEach(l=>{ (m[l.pid]=m[l.pid]||[]).push(l); }); return m; }
 function bAreaLevel(area){
   const diag = (B.data?.state?.diag||{})[area] || 1;
@@ -103,7 +110,7 @@ function viewBull(){
   if (!st.diag) return `<div class="bullhero"><div style="font-size:60px">🐂</div><div class="j" style="font-size:26px">황소 도전</div>
       <p>황소 수학학원 레벨테스트를 향한 3개월 여정!<br>먼저 <b>진단평가 18문제</b>로 지금 실력을 알아볼게요.</p>
       <p class="muted" style="color:#fff;opacity:.85">6개 영역 × 3문제 · 약 25분 · 모르면 비워도 괜찮아요</p>
-      <button class="btn gold" onclick="bStartDiag()">진단평가 시작하기</button></div>${bParentBox()}`;
+      <button class="btn gold" onclick="bStartDiag()">${bDiagProgress().n?`💾 이어서 풀기 (${bDiagProgress().n}/18 저장됨)`:'진단평가 시작하기'}</button></div>${bParentBox()}`;
   const ms = bMission(), wr = bWrongs(), due = wr.filter(w=>w.isDue).length;
   const mocks = B.data.mocks||[], lastMock = mocks.at(-1), best = mocks.length?Math.max(...mocks.map(m=>Math.round(m.score/m.max*100))):null;
   let h = `<div class="bullhero"><div style="display:flex;align-items:center;gap:12px"><div style="font-size:46px">🐂</div>
@@ -116,7 +123,11 @@ function viewBull(){
     ${ms.rewarded?`<div class="j" style="color:var(--green)">✅ 오늘 미션 완료! 내일 또 만나요 🐂</div><button class="btn gray block" style="margin-top:10px" onclick="bChooseFree()">더 풀어 보기 (연습)</button>`
       : `<button class="btn block" onclick="bStartMission()">${ms.done?'이어서 풀기':'미션 시작'} · 약 60분</button>
          <div class="muted" style="margin-top:6px">오답 복습 · 영역별 내 레벨 · 한 단계 위 도전 · 다 풀면 보상!</div>`}</div>`;
-  h += `<div class="h2">📊 영역별 실력 <small><button class="btn gray sm" onclick="bRetakeDiag()">🔁 진단평가 다시 보기</button></small></div><div class="card">${B_AREAS.map(a=>{ const w=bAreaWindow(a.k), acc=bAcc(a.k), L=bLevelFor(a.k);
+  const dp = bDiagProgress();
+  if (dp.n) h += `<div class="card" style="border:2px solid var(--gold);background:#FFF8E5"><div class="j" style="font-size:18px">💾 진단평가 다시 보기 · ${dp.n}/18 저장됨</div>
+    <div class="muted">남은 ${18-dp.n}문제를 풀면 새 레벨이 정해져요. 그 전까지는 예전 레벨로 미션이 나와요.</div>
+    <button class="btn gold block" style="margin-top:10px" onclick="bStartDiag(true)">이어서 풀기</button></div>`;
+  h += `<div class="h2">📊 영역별 실력 <small><button class="btn gray sm" onclick="bRetakeDiag()">${dp.n?'💾 진단평가 이어서':'🔁 진단평가 다시 보기'}</button></small></div><div class="card">${B_AREAS.map(a=>{ const w=bAreaWindow(a.k), acc=bAcc(a.k), L=bLevelFor(a.k);
     return `<div class="arow"><span class="ae">${a.e}</span><div style="flex:1;min-width:0"><div style="display:flex;gap:6px;align-items:center"><span class="j">${a.n}</span>
       <span class="lvb" style="background:${B_LVC[L]}">L${L} ${B_LV[L]}</span>${w.L<L?'':''}</div>
       <div class="abar"><i style="width:${w.n?w.ok/8*100:0}%"></i></div>
@@ -158,8 +169,10 @@ function bStart(mode, pids, opts={}){
   bRender(); scrollTo(0,0); bTick();
 }
 function bStartDiag(retake){
-  const bank = window.BULL_BANK||[], att = bAttempts(), used = new Set();
+  const bank = window.BULL_BANK||[], att = bAttempts(), used = new Set(), prog = bDiagProgress();
+  if (B.data?.state?.diag) retake = true;               // 이미 한 번 본 적 있으면 새 문제로
   const ids = B_AREAS.flatMap(a=>[1,2,3].map(L=>{
+    if (prog.done[a.k+'-'+L]) return null;              // 이미 푼 칸은 건너뛰기 (이어서 풀기)
     let d = null;
     if (retake){ // 다시 볼 때는 이미 답을 본 문제 말고, 같은 영역·레벨의 안 푼 문제로
       const pool = bank.filter(p=>p.area===a.k && p.level===L && p.type==='num' && !att[p.id] && !used.has(p.id));
@@ -167,11 +180,17 @@ function bStartDiag(retake){
     }
     d = d || bank.find(p=>p.area===a.k&&p.level===L&&p.diag) || bank.find(p=>p.area===a.k&&p.level===L);
     if (d) used.add(d.id); return d && d.id; })).filter(Boolean);
-  bStart('diag', ids, {title: retake ? '진단평가 다시 보기' : '진단평가'}); }
+  if (!ids.length) return bFinishDiag(prog);           // 다 풀었는데 결과만 저장 안 된 경우
+  bStart('diag', ids, {title: retake ? '진단평가 다시 보기' : '진단평가'});
+  B.run.diagPrev = prog.done; B.run.diagTotal = 18; B.run.diagDone0 = prog.n;
+  bRender();
+  if (prog.n) toast(`💾 저장된 ${prog.n}문제에 이어서 풀어요`);
+}
 async function bRetakeDiag(){
+  if (bDiagProgress().n) return bStartDiag(true);      // 풀던 게 있으면 PIN 없이 이어서
   const pin = await needParent(); if (!pin) return;
   if (!await confirmBox(`<div class="bigemoji">🔁</div><h3>진단평가를 다시 볼까요?</h3>
-    <p>이번에는 <b>처음 보는 새 문제 18개</b>로 봐요.<br><span class="muted">다 풀면 영역별 시작 레벨이 새로 정해지고, 오늘 미션도 새 레벨로 다시 만들어져요. 중간에 나가면 예전 결과가 그대로 남아요.</span></p>`,'다시 보기','btn gold')) return;
+    <p>이번에는 <b>처음 보는 새 문제 18개</b>로 봐요.<br><span class="muted">다 풀면 영역별 시작 레벨이 새로 정해지고, 오늘 미션도 새 레벨로 다시 만들어져요. 푼 문제는 바로 저장돼서 중간에 나가도 이어서 풀 수 있어요.</span></p>`,'다시 보기','btn gold')) return;
   bStartDiag(true);
 }
 function bStartMission(){ const ms = bMission(); bStart('daily', ms.ids, {title:'오늘의 미션'}); }
@@ -212,8 +231,8 @@ function viewBullRun(){
   let input;
   if (p.type==='choice') input = `<div class="opts">${p.choices.map((c,k)=>`<button class="opt bopt ${String(v)===String(k)?'sel':''} ${checked&&k===p.answer?'right':''} ${checked&&String(v)===String(k)&&!ok?'wrong':''}" ${checked?'disabled':''} onclick="bSetAns(${k})"><b>${'①②③④'[k]}</b> ${c}</button>`).join('')}</div>`;
   else input = `<div class="ans"><input class="field bnum" id="bInput" inputmode="decimal" autocomplete="off" value="${esc(v)}" ${checked?'disabled':''} placeholder="답"> ${p.unit?`<span class="j" style="font-size:20px">${esc(p.unit)}</span>`:''}</div>`;
-  let h = `<div id="bullRun"><div class="exbar"><div><div class="j" style="font-size:15px">${esc(r.title)}</div><div style="font-size:12px;opacity:.85">${r.i+1} / ${r.list.length}</div></div>
-    <div class="exclock j" id="bClock">${r.endsAt?'--:--':'0:00'}</div><button class="btn gray sm" onclick="bQuit()">나가기</button></div>
+  let h = `<div id="bullRun"><div class="exbar"><div><div class="j" style="font-size:15px">${esc(r.title)}</div><div style="font-size:12px;opacity:.85">${r.mode==='diag'?`${(r.diagDone0||0)+r.i+1} / 18 · 푼 문제는 바로 저장돼요`:`${r.i+1} / ${r.list.length}`}</div></div>
+    <div class="exclock j" id="bClock">${r.endsAt?'--:--':'0:00'}</div><button class="btn gray sm" onclick="bQuit()">${r.mode==='diag'?'💾 저장하고 나가기':'나가기'}</button></div>
     ${mock?`<div class="jump">${r.list.map((x,k)=>`<button class="${(r.ans[x.pid]??'')!==''?'done':''} ${k===r.i?'cur':''}" onclick="bGo(${k})">${k+1}</button>`).join('')}</div>`
       :`<div class="prog" style="margin:10px 0 0"><i style="width:${(Object.keys(r.checked).length)/r.list.length*100}%"></i></div>`}
     <div class="card bq"><div class="qhead"><span class="chip" style="--c:#636E72">${a.e} ${a.n}</span><span class="lvb" style="background:${B_LVC[p.level]}">L${p.level} ${B_LV[p.level]}</span>
@@ -277,9 +296,12 @@ async function bNext(){
   bRender(); scrollTo(0,0);
 }
 const bCheer = r => r>=0.9 ? '완벽해! 황소가 기다리고 있어 🐂🔥' : r>=0.7 ? '아주 잘했어! 틀린 문제는 오답노트에서 다시 만나자 📕' : r>=0.5 ? '좋아, 절반 넘게 해냈어! 풀이를 꼭 읽어 보자 ✨' : '어려운 문제였지? 틀린 만큼 크는 거야. 내일 또 도전! 💪';
-async function bFinishDiag(){
-  const r=B.run, diag={}; const per={};
-  B_AREAS.forEach(a=>{ const c = r.list.filter(p=>p.area===a.k && r.ok[p.pid]).length; per[a.k]=c; diag[a.k] = c<=1 ? 1 : c===2 ? 2 : 3; });
+async function bFinishDiag(prog){
+  const r = B.run || {list:[], ok:{}, title: B.data?.state?.diag ? '진단평가 다시 보기' : '진단평가'}, diag={}; const per={};
+  const prev = prog ? prog.done : (r.diagPrev || {});
+  B_AREAS.forEach(a=>{ const c = r.list.filter(p=>p.area===a.k && r.ok[p.pid]).length
+      + [1,2,3].filter(L=>prev[a.k+'-'+L] && prev[a.k+'-'+L].c).length;
+    per[a.k]=c; diag[a.k] = c<=1 ? 1 : c===2 ? 2 : 3; });
   const retake = r.title.includes('다시'); B.run=null;
   try{ await rpc('hq_bull_set_diag',{p_code:S.code,p_diag:diag}); }catch(e){ toast('😥 '+e.message); }
   await bLoad(); bRender(); scrollTo(0,0); beep([523,659,784],.1); confetti(120);
@@ -326,6 +348,7 @@ function viewBullMockResult(){
 }
 async function bQuit(){
   const r=B.run; if(!r) return;
+  if (r.mode==='diag'){ const n = (r.diagDone0||0) + Object.keys(r.checked).length; toast(`💾 ${n}/18 저장했어요. 다음에 이어서 풀 수 있어요`); }
   if (r.mode==='mock' && !await confirmBox('<h3>모의고사를 그만둘까요?</h3><p class="muted">지금까지 푼 답은 저장되지 않아요.</p>','그만두기','btn red')) return;
   clearInterval(B.timer); B.run=null; B.view='home'; await bLoad(); bRender(); scrollTo(0,0);
 }
