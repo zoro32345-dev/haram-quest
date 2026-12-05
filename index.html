@@ -267,6 +267,7 @@ table.pz td:nth-child(2):nth-last-child(3){border-right-width:5px}
 .pitem .k{font-size:12px;color:var(--sub)}.pitem .v{font-family:Jua;font-size:21px;color:#7A3FC0;line-height:1.25;word-break:keep-all}.pitem .s{font-size:12px;color:var(--sub)}
 .pitem.locked{background:#F1EEF7;border:1.5px dashed #CDBEE8}
 .classb{display:inline-block;background:#FFF1E6;border:2px solid #E17055;color:#A4262C;border-radius:12px;padding:6px 12px;margin:8px 0 4px;font-family:Jua}
+.nrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0;font-size:15px}.nrow .field{width:auto;padding:8px 10px;font-size:15px}
 .pnext{background:#fff;border-radius:12px;padding:9px 12px;font-size:14px;border-left:4px solid #7A3FC0}
 .predict .fine{font-size:12px;color:var(--sub);margin:0;line-height:1.5}
 .aibox{background:#F7F1FF;border:1.5px solid #D9C6F5;border-radius:12px;padding:10px 12px;margin-top:8px;font-size:14px;display:flex;flex-direction:column;gap:6px;line-height:1.55}
@@ -654,7 +655,7 @@ function renderNav(){
   nav.innerHTML = `<div class="wrap">${tabs.map(([k,i,n])=>`<button class="${S.tab===k?'on':''}" onclick="go('${k}')"><span class="ni">${i}</span>${n}
     ${k==='chat'&&unread?`<span class="badge">${unread}</span>`:''}${k==='parent'&&pend?`<span class="badge">${pend}</span>`:''}</button>`).join('')}</div>`;
 }
-function go(t){ S.tab=t; if(t==='chat') markRead(); if(t==='parent' && S.parentLetters===undefined && parentPin()) loadParentLetters(false); render(); scrollTo(0, t==='chat'?document.body.scrollHeight:0); }
+function go(t){ S.tab=t; if(t==='chat') markRead(); if(t==='parent' && S.nudge===undefined) loadNudge(); if(t==='parent' && S.parentLetters===undefined && parentPin()) loadParentLetters(false); render(); scrollTo(0, t==='chat'?document.body.scrollHeight:0); }
 async function toggleParent(){
   if (isParentMode()){ S.tempPin=null; S.tempPinUntil=0; if(S.tab==='parent') S.tab='home'; render(); toast('부모 모드를 닫았어요'); return; }
   const p = await needParent(); if(p){ S.tab='parent'; render(); toast('부모 모드 (5분 동안)'); }
@@ -1050,6 +1051,7 @@ function viewParent(){
       ${S.photo?`<button class="btn gray sm" onclick="removePhoto()">사진 빼기</button>`:''}
       <span class="muted" style="font-size:12px">작게 줄여서 우리 가족만 볼 수 있게 저장해요.</span></div></div>`;
 
+  h += nudgeHtml();
   h += `<div class="h2">🐂 황소 도전</div>` + bullHomeCard();
   h += parentLettersHtml();
   const ai = S.ai || {};
@@ -1140,6 +1142,38 @@ function openCrop(file){
 async function removePhoto(){ const pin = await needParent(); if(!pin) return;
   if(!await confirmBox('<h3>사진을 뺄까요?</h3><p class="muted">아바타가 이모지 얼굴로 돌아가요.</p>','빼기','btn red')) return;
   await act('hq_set_photo',{p_code:S.code,p_pin:pin,p_data:''},'사진을 뺐어요'); }
+
+/* ⏰ 공부 안 하면 자동 메시지 — 서버가 10분마다 확인 (앱이 꺼져 있어도) */
+async function loadNudge(){ try{ S.nudge = await rpc('hq_nudge_get',{p_code:S.code}); if(S.tab==='parent') render(); }catch{} }
+function nudgeHtml(){
+  const n = S.nudge; if (n===undefined) return `<div class="h2">⏰ 공부 알림 (자동)</div><div class="card muted">불러오는 중…</div>`;
+  const kn = esc(S.data.family.kid_name);
+  const hours = [...Array(25).keys()];
+  const ls_ = n.last_study ? agoText(n.last_study) : '-';
+  return `<div class="h2">⏰ 공부 알림 (자동)</div><div class="card">
+    <label class="list-row" style="cursor:pointer;border:0;padding-top:0"><input type="checkbox" id="nOn" ${n.enabled?'checked':''} style="width:22px;height:22px">
+      <span class="j" style="flex:1;font-size:17px">${kn}이(가) 공부를 안 하면 자동으로 메시지 보내기</span></label>
+    <div class="muted" style="margin:-2px 0 10px">마지막 공부: <b>${ls_}</b> (퀘스트 완료·황소 문제·모의고사 기준)</div>
+    <div class="nrow"><span>⏱ 공부 안 한 지</span><select class="field" id="nIdle">${[1,2,3,4,5,6].map(h=>`<option value="${h}" ${h===n.idle_hours?'selected':''}>${h}시간</option>`).join('')}</select><span>지나면</span></div>
+    <div class="nrow"><span>🕒 보내는 시간</span><select class="field" id="nStart">${hours.slice(0,24).map(h=>`<option value="${h}" ${h===n.start_hour?'selected':''}>${h}시</option>`).join('')}</select><span>~</span>
+      <select class="field" id="nEnd">${hours.slice(1).map(h=>`<option value="${h}" ${h===n.end_hour?'selected':''}>${h}시</option>`).join('')}</select></div>
+    <div class="nrow"><span>👤 보내는 사람</span><select class="field" id="nFrom"><option value="mom" ${n.sender==='mom'?'selected':''}>👩 엄마</option><option value="dad" ${n.sender==='dad'?'selected':''}>👨 아빠</option></select>
+      <span>하루 최대</span><select class="field" id="nMax">${[1,2,3,4,5].map(k=>`<option value="${k}" ${k===n.max_per_day?'selected':''}>${k}번</option>`).join('')}</select></div>
+    <label class="lbl">💬 보낼 말</label><input class="field" id="nBody" maxlength="200" value="${esc(n.body)}">
+    <p class="muted" style="font-size:12px">· 서버가 10분마다 확인해서, 정한 시간 안에 조건이 맞으면 가족방에 보내고 <b>${kn}이 기기에만</b> 알림이 가요(알림을 켜 둔 경우).<br>
+      · 오늘 퀘스트를 다 했거나 황소 미션을 끝냈으면 보내지 않아요. 남은 퀘스트가 있으면 개수도 같이 알려 줘요.
+      ${n.last_at?`<br>· 마지막으로 보낸 때: ${agoText(n.last_at)}`:''}</p>
+    <button class="btn block" onclick="saveNudge()">저장</button></div>`;
+}
+async function saveNudge(){
+  const pin = await needParent(); if (!pin) return;
+  const st=+$('#nStart').value, en=+$('#nEnd').value;
+  if (st>=en) return toast('시작 시각이 끝 시각보다 빨라야 해요');
+  const body=$('#nBody').value.trim(); if(!body) return toast('보낼 말을 써 주세요');
+  try{ await rpc('hq_nudge_set',{p_code:S.code,p_pin:pin,p_enabled:$('#nOn').checked,p_idle:+$('#nIdle').value,p_start:st,p_end:en,p_sender:$('#nFrom').value,p_body:body,p_max:+$('#nMax').value});
+    toast($('#nOn').checked ? '⏰ 공부 알림을 켰어요' : '공부 알림을 껐어요'); await loadNudge(); }
+  catch(e){ toast('😥 '+e.message); }
+}
 
 /* AI 채점 연결 상태 · 키 저장 */
 async function loadAI(){ if (DEMO) return; try{ S.ai = await rpc('hq_ai_status',{p_code:S.code}); }catch{} }

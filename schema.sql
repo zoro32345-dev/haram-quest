@@ -485,3 +485,10 @@ revoke all on public.hq_photo from anon, authenticated;
 -- ───────── 봄이 (2026-11-30 추가) ─────────
 -- 하람이 여동생(취학 전). 가족방에만 참여. hq_message.sender / hq_push.role 에 'bom' 추가 (PIN 없이 보냄)
 -- 실제 SQL은 마이그레이션 haram_quest_bom 참고. 알림 서버 hq-push 도 'bom'(👧 봄) 지원
+
+-- ───────── ⏰ 공부 안 하면 자동 메시지 (2026-12-05 추가) ─────────
+-- hq_nudge : 켜기·몇 시간·보내는 시간대·보내는 사람·문구·하루 최대 (부모 PIN으로 저장)
+-- hq_last_study(fid) : 퀘스트 완료·황소 문제·모의고사 제출 중 가장 최근 시각
+-- hq_nudge_tick() : pg_cron 'hq-nudge-every-10min' 이 10분마다 실행 → 조건 맞으면 가족방 메시지 + pg_net 으로 hq-push 호출(only='kid')
+--   오늘 황소 미션 완료했거나, 오늘 퀘스트가 있고 남은 게 없으면 보내지 않음
+-- 실제 SQL은 마이그레이션 haram_quest_nudge 참고

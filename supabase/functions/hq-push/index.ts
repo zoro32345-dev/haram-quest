@@ -34,7 +34,7 @@ const preview = (b: string) =>
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
-    const { action, code, sender } = await req.json();
+    const { action, code, sender, only } = await req.json();
     const keys = await vapid();
     if (action === "key") return json({ publicKey: keys.publicKey });
     if (action !== "notify" || typeof code !== "string" || !["kid", "mom", "dad", "bom"].includes(sender)) {
@@ -50,8 +50,10 @@ Deno.serve(async (req) => {
       .select("id, body").order("id", { ascending: false });
     if (!msgs || !msgs.length) return json({ sent: 0 });
 
-    const { data: subs } = await sb.from("hq_push").select("id, endpoint, p256dh, auth")
-      .eq("family_id", fam.id).neq("role", sender);
+    // only 를 주면 그 역할 기기에만 (예: 자동 공부 알림은 하람이 기기에만)
+    let q = sb.from("hq_push").select("id, endpoint, p256dh, auth").eq("family_id", fam.id).neq("role", sender);
+    if (["kid", "mom", "dad", "bom"].includes(only)) q = q.eq("role", only);
+    const { data: subs } = await q;
     if (!subs || !subs.length) return json({ sent: 0 });
 
     webpush.setVapidDetails("https://zoro32345-dev.github.io/haram-quest/", keys.publicKey, keys.privateKey);
