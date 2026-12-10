@@ -1003,12 +1003,17 @@ function viewParent(){
   const usable = S.data.purchases.filter(p=>p.status==='approved');
   const exPend = (S.data.exams||[]).filter(e=>e.status==='pending');
   let h = '';
+  const reqN = waiting.length + pend.length;
+  if (reqN) h += `<div class="card" style="border:2px solid var(--green);background:#F0FFF9">
+    <div class="j" style="font-size:18px">🙋 ${esc(S.data.family.kid_name)}이(가) 보낸 승인 요청 ${reqN}개</div>
+    <div class="muted" style="margin:4px 0 10px">퀘스트 ${waiting.length}개 · 쿠폰 ${pend.length}개${exPend.length?` · 모의고사는 채점이 필요해서 따로 확인해요`:''}</div>
+    <button class="btn green block" onclick="approveAll('all')">한 번에 모두 승인 (${reqN}개)</button></div>`;
   if (exPend.length) h += `<div class="h2">📝 모의고사 채점 <small>${exPend.length}개</small></div>` + exPend.map(e=>`<div class="coupon" style="border-color:#C9B2EE">
     <div class="em">📝</div><div style="flex:1"><div class="j">${esc(e.set_name)}</div><div class="muted">${md(e.created_at)} · 자동 채점 ${e.auto_score}점${e.open_count?` · 서술형 ${e.open_count}문제`:''}</div></div>
     <button class="btn sm" onclick="openExam(${e.id})">${e.open_count?'채점하기':'확인하기'}</button></div>`).join('');
   h += `<div class="h2">✅ 완료 확인 기다리는 퀘스트 <small>${waiting.length}개</small></div>`;
   if (!waiting.length) h += `<div class="card muted" style="text-align:center">확인할 퀘스트가 없어요</div>`;
-  else { if (waiting.length>1) h += `<button class="btn green block" onclick="approveAll()">모두 승인 (${waiting.length}개)</button>`;
+  else { if (waiting.length>1) h += `<button class="btn green block" onclick="approveAll('tasks')">퀘스트 모두 승인 (${waiting.length}개)</button>`;
     h += waiting.map(t=>`<div class="quest" style="--c:${subjColor(t.subject)}"><div class="qi"><div><span class="chip" style="--c:${subjColor(t.subject)}">${esc(t.subject)}</span><span class="muted">${t.day.slice(5).replace('-','/')}</span></div>
       <div class="qt">${esc(t.title)}</div><div class="qm">⏱ ${t.minutes}분 · +${t.xp}XP +${t.coins}🪙</div></div>
       <div style="display:flex;flex-direction:column;gap:8px"><button class="btn green sm" onclick="review(${t.id},true)">승인</button><button class="btn gray sm" onclick="review(${t.id},false)">다시</button></div></div>`).join(''); }
@@ -1017,6 +1022,7 @@ function viewParent(){
 
   h += `<div class="h2">🎫 보상 쿠폰 신청 <small>${pend.length}개</small></div>`;
   if (!pend.length) h += `<div class="card muted" style="text-align:center">새 신청이 없어요</div>`;
+  if (pend.length>1) h += `<button class="btn pink block" onclick="approveAll('coupons')">쿠폰 모두 승인 (${pend.length}개)</button>`;
   h += pend.map(p=>`<div class="coupon"><div class="em">${esc(p.emoji)}</div><div style="flex:1"><div class="j">${esc(p.name)}</div><div class="muted">🪙 ${p.price} · ${md(p.created_at)}</div></div>
     <div style="display:flex;flex-direction:column;gap:8px"><button class="btn pink sm" onclick="decide(${p.id},'approve')">승인</button><button class="btn gray sm" onclick="decide(${p.id},'reject')">거절</button></div></div>`).join('');
   if (usable.length) h += `<div class="h2">✨ 사용 가능한 쿠폰</div>` + usable.map(p=>`<div class="coupon approved"><div class="em">${esc(p.emoji)}</div><div style="flex:1" class="j">${esc(p.name)}</div><button class="btn sm" onclick="decide(${p.id},'use')">사용 완료</button></div>`).join('');
@@ -1083,11 +1089,26 @@ async function review(id, ok){
     else toast('다시 해 보도록 돌려보냈어요');
     await sync(); }catch(e){ toast('😥 '+e.message); }
 }
-async function approveAll(){
+// 일괄 승인: kind = 'all'(퀘스트+쿠폰) | 'tasks' | 'coupons'. 하나가 실패해도 나머지는 계속 처리
+async function approveAll(kind='all'){
+  const tIds = kind==='coupons' ? [] : S.data.tasks.filter(t=>t.status==='done').map(t=>t.id);
+  const cIds = kind==='tasks' ? [] : S.data.purchases.filter(p=>p.status==='pending').map(p=>p.id);
+  const total = tIds.length + cIds.length; if (!total) return;
+  if (kind==='all' && !confirm(`퀘스트 ${tIds.length}개, 쿠폰 ${cIds.length}개를 모두 승인할까요?`)) return;
   const pin = await needParent(); if(!pin) return;
-  const ids = S.data.tasks.filter(t=>t.status==='done').map(t=>t.id);
-  try{ for(const id of ids) await rpc('hq_review_task',{p_code:S.code,p_pin:pin,p_id:id,p_ok:true}); toast(`${ids.length}개 승인 완료 🎉`); beep(); }catch(e){ toast('😥 '+e.message); }
-  sync();
+  let ok = 0, fail = 0, lvUp = false, lastErr = '';
+  for (const id of tIds){
+    try{ const r = await rpc('hq_review_task',{p_code:S.code,p_pin:pin,p_id:id,p_ok:true}); ok++; if (r && r.level_after>r.level_before) lvUp = true; }
+    catch(e){ fail++; lastErr = e.message; }
+  }
+  for (const id of cIds){
+    try{ await rpc('hq_decide_purchase',{p_code:S.code,p_pin:pin,p_id:id,p_action:'approve'}); ok++; }
+    catch(e){ fail++; lastErr = e.message; }
+  }
+  if (lvUp) pushNotify('kid');
+  if (ok) { toast(`${ok}개 승인 완료 🎉${fail?` · ${fail}개는 실패(${lastErr})`:''}${lvUp?' · 레벨 업!':''}`); beep(); }
+  else toast('😥 '+lastErr);
+  await sync();
 }
 async function decide(id, a){ const pin = await needParent(); if(!pin) return;
   await act('hq_decide_purchase',{p_code:S.code,p_pin:pin,p_id:id,p_action:a}, a==='approve'?'승인했어요 🎫':a==='reject'?'거절하고 코인을 돌려줬어요':'사용 완료로 바꿨어요'); }
