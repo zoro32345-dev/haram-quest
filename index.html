@@ -1018,6 +1018,7 @@ function viewParent(){
       <div class="qt">${esc(t.title)}</div><div class="qm">⏱ ${t.minutes}분 · +${t.xp}XP +${t.coins}🪙</div></div>
       <div style="display:flex;flex-direction:column;gap:8px"><button class="btn green sm" onclick="review(${t.id},true)">승인</button><button class="btn gray sm" onclick="review(${t.id},false)">다시</button></div></div>`).join(''); }
   if (todoToday.length) h += `<details class="card"><summary class="j">아직 '완료' 안 누른 퀘스트 ${todoToday.length}개 (직접 승인 가능)</summary>
+     ${todoToday.length>1?`<button class="btn green block" style="margin:10px 0" onclick="approveAll('todo')">모두 승인 (${todoToday.length}개)</button>`:''}
      ${todoToday.map(t=>`<div class="list-row"><div style="flex:1">${t.day.slice(5).replace('-','/')} · ${esc(t.subject)} · ${esc(t.title)}</div><button class="btn green sm" onclick="review(${t.id},true)">승인</button></div>`).join('')}</details>`;
 
   h += `<div class="h2">🎫 보상 쿠폰 신청 <small>${pend.length}개</small></div>`;
@@ -1089,12 +1090,15 @@ async function review(id, ok){
     else toast('다시 해 보도록 돌려보냈어요');
     await sync(); }catch(e){ toast('😥 '+e.message); }
 }
-// 일괄 승인: kind = 'all'(퀘스트+쿠폰) | 'tasks' | 'coupons'. 하나가 실패해도 나머지는 계속 처리
+// 일괄 승인: kind = 'all'(퀘스트+쿠폰) | 'tasks' | 'coupons' | 'todo'(완료 안 누른 지난·오늘 퀘스트). 하나가 실패해도 나머지는 계속 처리
 async function approveAll(kind='all'){
-  const tIds = kind==='coupons' ? [] : S.data.tasks.filter(t=>t.status==='done').map(t=>t.id);
-  const cIds = kind==='tasks' ? [] : S.data.purchases.filter(p=>p.status==='pending').map(p=>p.id);
+  const tIds = kind==='coupons' ? [] : kind==='todo'
+    ? S.data.tasks.filter(t=>t.status==='todo' && t.day<=today()).map(t=>t.id)
+    : S.data.tasks.filter(t=>t.status==='done').map(t=>t.id);
+  const cIds = (kind==='all'||kind==='coupons') ? S.data.purchases.filter(p=>p.status==='pending').map(p=>p.id) : [];
   const total = tIds.length + cIds.length; if (!total) return;
   if (kind==='all' && !confirm(`퀘스트 ${tIds.length}개, 쿠폰 ${cIds.length}개를 모두 승인할까요?`)) return;
+  if (kind==='todo' && !confirm(`${S.data.family.kid_name}이(가) '완료'를 안 누른 퀘스트 ${tIds.length}개를 모두 승인할까요?\n코인과 경험치가 바로 들어가요.`)) return;
   const pin = await needParent(); if(!pin) return;
   let ok = 0, fail = 0, lvUp = false, lastErr = '';
   for (const id of tIds){
