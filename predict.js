@@ -58,6 +58,11 @@ function estimate(score, kind='gifted'){
   if (nk){ const need = scoreForTop(nk.top, kind); if (need <= 100) next = { name: nk.name, need: Math.max(1, Math.ceil(need - score)) }; }
   return {top, rank, pass, passLabel, uni: uni ? uni.name : '아직 4학년! 지금부터 쌓으면 충분해요', world: world ? world.name : '', next};
 }
+/* 보너스 코인 내역 (기본 + 어려운 과제 보너스 + 성과 보너스) */
+function bonusHtml(b){
+  if (!b || (!b.diff && !b.perf)) return '';
+  return `<div class="bonusbox"><span>🪙 기본 ${b.base||0}</span>${b.diff?`<span class="bd">💪 어려운 과제 +${b.diff}</span>`:''}${b.perf?`<span class="bp">🌟 성과 보너스 +${b.perf}</span>`:''}</div>`;
+}
 const fmtTop = t => t<1 ? t.toFixed(1) : String(Math.round(t));
 function predictHtml(score, max, kind='gifted', title='이 점수라면?'){
   const pct = Math.round(100*score/max), e = estimate(pct, kind), E = EST_SET[kind];

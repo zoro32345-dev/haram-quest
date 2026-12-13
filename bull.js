@@ -122,7 +122,8 @@ function viewBull(){
     <div class="prog" style="margin:8px 0 12px"><i style="width:${ms.done*10}%"></i></div>
     ${ms.rewarded?`<div class="j" style="color:var(--green)">✅ 오늘 미션 완료! 내일 또 만나요 🐂</div><button class="btn gray block" style="margin-top:10px" onclick="bChooseFree()">더 풀어 보기 (연습)</button>`
       : `<button class="btn block" onclick="bStartMission()">${ms.done?'이어서 풀기':'미션 시작'} · 약 60분</button>
-         <div class="muted" style="margin-top:6px">오답 복습 · 영역별 내 레벨 · 한 단계 위 도전 · 다 풀면 보상!</div>`}</div>`;
+         <div class="muted" style="margin-top:6px">오답 복습 · 영역별 내 레벨 · 한 단계 위 도전 · 다 풀면 보상!</div>
+         <div class="bonusbox" style="justify-content:flex-start;margin-top:8px"><span class="bd">💪 어려운 문제 정답마다 +5~30코인</span><span class="bp">🌟 7개 이상 맞히면 +30~100코인</span></div>`}</div>`;
   const dp = bDiagProgress();
   if (dp.n) h += `<div class="card" style="border:2px solid var(--gold);background:#FFF8E5"><div class="j" style="font-size:18px">💾 진단평가 다시 보기 · ${dp.n}/18 저장됨</div>
     <div class="muted">남은 ${18-dp.n}문제를 풀면 새 레벨이 정해져요. 그 전까지는 예전 레벨로 미션이 나와요.</div>
@@ -282,7 +283,8 @@ async function bNext(){
     try{ const res = await rpc('hq_bull_finish',{p_code:S.code});
       if (!res.already){ beep([523,659,784,1047],.12); confetti(180);
         modal(`<div class="bigemoji">🐂</div><h3>오늘의 미션 완료!</h3><div class="bigscore j">${res.correct}<small>/${res.done}</small></div>
-          <div class="j" style="color:#8a6500;font-size:19px">🎁 +${res.xp} XP · +${res.coins} 코인</div><p class="muted">${bCheer(res.correct/res.done)}</p>
+          <div class="j" style="color:#8a6500;font-size:19px">🎁 +${res.xp} XP · +${res.coins} 코인</div>${bonusHtml(res)}<p class="muted">${bCheer(res.correct/res.done)}</p>
+          ${res.perf?'':`<p class="muted" style="font-size:12px">💡 10문제 중 7개 이상 맞히면 🌟 성과 보너스가 붙어요!</p>`}
           <div class="row"><button class="btn" onclick="closeModal()">최고야!</button></div>`, false);
         if (res.level_after>res.level_before) pushNotify('kid');
         if (S.role==='kid') sendMsg(`🐂 황소 미션 10문제 완료! ${res.correct}/${res.done} 맞혔어요 💪`); }
@@ -321,7 +323,7 @@ async function bSubmitMock(auto){
   try{
     await Promise.all(res.map(x=>rpc('hq_bull_answer',{p_code:S.code,p_pid:x.p.pid,p_area:x.p.area,p_level:x.p.level,p_correct:x.ok,p_answer:String(x.a??''),p_ms:0,p_hint:false,p_mode:'mock'})));
     const out = await rpc('hq_bull_mock_submit',{p_code:S.code,p_score:score,p_max:max,p_minutes:minutes,p_detail:{areas:per}});
-    B.mockResult = { res, score, max, per, minutes, xp:out.xp, coins:out.coins };
+    B.mockResult = { res, score, max, per, minutes, xp:out.xp, coins:out.coins, bonus:{base:out.base, diff:out.diff, perf:out.perf} };
     if (out.level_after>out.level_before) pushNotify('kid');
     if (S.role==='kid') sendMsg(`🏆 황소 실전 모의고사 ${Math.round(score/max*100)}점! (${minutes}분)`);
   }catch(e){ toast('😥 '+e.message); B.mockResult = { res, score, max, per, minutes, xp:0, coins:0 }; }
@@ -334,7 +336,7 @@ function viewBullMockResult(){
     <div class="bigscore j">${m.score}<small>/${m.max}점</small></div><div class="muted">${m.res.filter(x=>x.ok).length}/${m.res.length}문제 · ${m.minutes}분</div>
     ${(()=>{ const c = bClassOf(Math.round(m.score/m.max*60)); return `<div class="classb">🐂 예상 반: <b>${c.name}</b>${c.next?` · ${c.next.n}까지 ${c.next.need}점(${Math.ceil(c.next.need/2)}문제)`:' · 최고 반!'}</div>`; })()}
     <div class="muted" style="font-size:12px">후기에 알려진 커트라인(일품 20 · 실력 30 · 심화 40 · 경시 50점, 해마다 다름)과 1문제 2점(60점 만점)을 가정한 참고용이에요.</div>
-    ${m.xp?`<div class="j" style="color:#8a6500">🎁 +${m.xp} XP · +${m.coins} 코인</div>`:'<div class="muted">모의고사 보상은 3일에 한 번 받아요</div>'}
+    ${m.xp?`<div class="j" style="color:#8a6500">🎁 +${m.xp} XP · +${m.coins} 코인</div>${bonusHtml(m.bonus)}`:'<div class="muted">모의고사 보상은 3일에 한 번 받아요</div>'}
     <p>${pct>=80?'황소 실전 수준에 가까워요! 🐂🔥':pct>=60?'좋아요! 틀린 유형만 잡으면 돼요 💪':'실전은 원래 어려워요. 영역별로 차근차근 올라가요 ✨'}</p></div>
     ${predictHtml(m.score, m.max, 'bull')}
     <div class="h2">영역별</div><div class="card">${B_AREAS.map(a=>{ const x=m.per[a.k]||[0,0]; return `<div class="sbar"><span class="j" style="font-size:14px">${a.e} ${a.n}</span><div class="sbt"><i style="width:${x[1]?x[0]/x[1]*100:0}%;background:var(--main)"></i></div><b>${x[0]}/${x[1]}</b></div>`; }).join('')}</div>

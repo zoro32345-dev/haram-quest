@@ -492,3 +492,9 @@ revoke all on public.hq_photo from anon, authenticated;
 -- hq_nudge_tick() : pg_cron 'hq-nudge-every-10min' 이 10분마다 실행 → 조건 맞으면 가족방 메시지 + pg_net 으로 hq-push 호출(only='kid')
 --   오늘 황소 미션 완료했거나, 오늘 퀘스트가 있고 남은 게 없으면 보내지 않음
 -- 실제 SQL은 마이그레이션 haram_quest_nudge 참고
+
+-- ───────── 어려운 과제·성과 보너스 코인 (2026-12-13 추가) ─────────
+-- 🐂 미션: 기본(XP÷4) + 난이도(정답 L1 5·L2 10·L3 20·L4 30, 힌트 절반) + 성과(100% 100·90% 70·80% 50·70% 30)
+-- 🏆 황소 모의고사: 기본(점수÷2) + 난이도(정답 1개 5) + 성과(60점 기준 경시 300·심화 200·실력 100·일품 50), 3일에 한 번
+-- 🧠 영재원 모의고사: 기본(점수÷4+10) + 어려운 과제 50 + 성과(90% 150·80% 100·70% 60·60% 30)
+-- 내역은 hq_bull_day.bonus / hq_bull_mock.bonus / hq_exam.bonus 에 {base, diff, perf}. 마이그레이션 haram_quest_hard_bonus

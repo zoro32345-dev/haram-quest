@@ -136,7 +136,7 @@ function viewExamDetail(){
     <div class="muted">${md(e.created_at)} 제출${e.minutes?` · ${e.minutes}분 걸림`:''}</div>
     ${pending ? (aiDone(e) ? `<div class="bigscore j">${e.auto_score+aiSum(e)}<small>/${e.max_score}</small></div><div class="tag" style="background:#EFE5FA">🤖 AI 채점 점수 · 엄마·아빠가 확인하면 보상이 들어와요</div>`
       : `<div class="bigscore j">${e.auto_score}<small>/${e.max_score}</small></div><div class="tag" style="background:#FFF3CD">⏳ 자동 채점 점수 · ${e.open_ids.length?(EX.aiBusy?'🤖 AI가 서술형을 채점하는 중…':`서술형 ${e.open_ids.length}문제 채점 기다리는 중`):'엄마·아빠 확인 기다리는 중'}</div>`)
-      : `<div class="bigscore j">${e.total}<small>/${e.max_score}</small></div><div class="j" style="color:#8a6500">🎁 +${e.xp} XP · +${e.coins} 코인</div>`}
+      : `<div class="bigscore j">${e.total}<small>/${e.max_score}</small></div><div class="j" style="color:#8a6500">🎁 +${e.xp} XP · +${e.coins} 코인</div>${bonusHtml(e.bonus)}`}
     ${e.comment?`<div class="loccard" style="margin-top:12px;text-align:left"><div class="lt">💌 엄마·아빠 한마디</div><div>${esc(e.comment)}</div></div>`:''}</div>`;
   if (!pending) h += predictHtml(e.total, e.max_score, 'gifted');
   else if (aiDone(e) || !e.open_ids.length) h += predictHtml(e.auto_score + aiSum(e), e.max_score, 'gifted', '이 점수라면? (확인 전 점수)');
@@ -182,7 +182,7 @@ async function gradeExam(){
   if (miss.length && !await confirmBox(`<h3>점수를 안 넣은 문제가 ${miss.length}개 있어요</h3><p class="muted">안 넣은 문제는 0점으로 채점돼요.</p>`,'그대로 채점','btn green')) return;
   try{
     const r = await rpc('hq_grade_exam',{p_code:S.code,p_pin:pin,p_id:e.id,p_open_scores:EX.scores,p_comment:$('#exComment')?.value||''});
-    toast(`채점 완료! ${r.total}점 · +${r.xp} XP · +${r.coins} 코인 🎉`); beep(); if (r.level_after > S.data.family.level) pushNotify('kid');
+    toast(`채점 완료! ${r.total}점 · +${r.xp} XP · +${r.coins} 코인 (보너스 +${(r.diff||0)+(r.perf||0)}) 🎉`); beep(); if (r.level_after > S.data.family.level) pushNotify('kid');
     await sync(); openExam(e.id);
   }catch(err){ toast('😥 '+err.message); }
 }
