@@ -6,7 +6,7 @@
 /* ── 힌트권 ── */
 async function cLoadTickets(){ try{ cGot(await rpc('hq_hint_get',{p_code:S.code})); }catch{ if (!B.ticket) B.ticket = null; } }
 function cGot(t){ if (!t) return; B.ticket = t; if (t.got>0) toast(`🎟️ 힌트권 ${t.got}장을 얻었어! (모두 ${t.left}장)`); }
-const cTicketHtml = () => B.ticket ? `<span class="ticket">🎟️ 힌트권 ${B.ticket.left}장</span>` : '';
+const cTicketHtml = () => B.ticket ? `<span class="ticket"><img src="art/ticket.webp" alt="">힌트권 ${B.ticket.left}장</span>` : '';
 function cTicketCard(){
   if (!B.ticket) return '';
   return `<div class="card"><div style="display:flex;align-items:center;gap:10px"><div class="j" style="flex:1;font-size:18px">나의 힌트권</div>${cTicketHtml()}</div>
@@ -52,7 +52,7 @@ function cShow(p){ if (B.run && B.run.list[B.run.i]===p){ bSaveInput(); cSaveDra
 
 function cHtml(p){
   const c = cState(p), left = B.ticket ? B.ticket.left : 0;
-  return `<div class="coach"><div style="display:flex;align-items:center;gap:8px"><span class="j" style="flex:1;font-size:18px">🧭 생각 도우미</span>${cTicketHtml()}</div>
+  return `<div class="coach"><div style="display:flex;align-items:center;gap:8px"><img class="owl" src="art/guide.webp" alt=""><span class="j" style="flex:1;font-size:18px">생각 도우미</span>${cTicketHtml()}</div>
     <div class="talk">${c.msgs.slice(-8).map(m=>`<div class="${m.w}">${m.w==='h'?'💡 ':''}${esc(m.t)}</div>`).join('')}${c.busy?'<div class="c">음… 생각하는 중</div>':''}</div>
     <div class="say"><textarea class="field" id="cSay" rows="2" maxlength="300" placeholder="네 생각을 써 봐 (틀려도 괜찮아!)">${esc(c.draft)}</textarea><button class="btn sm" ${c.busy?'disabled':''} onclick="cSay()">말하기</button></div>
     ${B.ticket?`<button class="btn gold sm" ${c.busy||left<1?'disabled':''} onclick="cClue()">${left<1?'🎟️ 힌트권이 없어요 · 말하기는 언제나 무료!':'🎟️ 힌트권 1장 쓰고 실마리 받기'}</button>`:''}
@@ -114,7 +114,7 @@ function cVictory(p){
   const r = B.run, own = r.coach?.[p.pid]?.solved, hard = p.level>=3;
   const t = own ? '🗡️ 오답 정복! 네 힘으로 찾아냈어' : hard ? `🐉 ${B_LV[p.level]} 문제 격파!` : '⭕ 정답!';
   const combo = !own && r.combo>=2 ? `<div>🔥 ${r.combo}문제 연속 정답</div>` : '';
-  return `<div class="victory ${hard?'hard':''}"><div class="j" style="font-size:24px">${t}</div>${combo}</div>`;
+  return `<div class="victory ${hard?'hard':''}">${hard||own?'<img src="art/win.webp" alt="">':''}<div class="j" style="font-size:24px">${t}</div>${combo}</div>`;
 }
 
 /* ── 쌍둥이 문제: 같은 유형, 숫자만 다르게 ── */

@@ -102,18 +102,20 @@ async function bLoad(){ try{ B.data = await rpc('hq_bull_get',{p_code:S.code}); 
 function bRender(){ B.force=true; render(); B.force=false; }
 
 /* ── 황소 홈 ── */
+const B_FOE = {1:'숲 젤리',2:'퍼즐 골렘',3:'별자리 여우',4:'룬 드래곤'};
+const bFoe = p => `<div class="foe"><img src="art/m${p.level}.webp" alt=""><div><div class="j" style="font-size:18px">${B_FOE[p.level]} 등장!</div><div style="font-size:13px;opacity:.9">문제를 풀어 물리치자</div></div></div>`;
 function viewBull(){
   if (!B.data) return `<div class="empty"><div class="big">🐂</div>황소 도전을 불러오는 중…</div>`;
   if (B.run) return viewBullRun();
   if (B.view==='mockres' && B.mockResult) return viewBullMockResult();
   const st = B.data.state, ph = bPhase(), dd = bDday(), wk = bWeek();
-  if (!st.diag) return `<div class="bullhero"><div style="font-size:60px">🐂</div><div class="j" style="font-size:26px">황소 도전</div>
+  if (!st.diag) return `<div class="bullhero"><div class="bullface">🐂</div><div class="j" style="font-size:26px">황소 도전</div>
       <p>황소 수학학원 레벨테스트를 향한 3개월 여정!<br>먼저 <b>진단평가 18문제</b>로 지금 실력을 알아볼게요.</p>
       <p class="muted" style="color:#fff;opacity:.85">6개 영역 × 3문제 · 약 25분 · 모르면 비워도 괜찮아요</p>
       <button class="btn gold" onclick="bStartDiag()">${bDiagProgress().n?`💾 이어서 풀기 (${bDiagProgress().n}/18 저장됨)`:'진단평가 시작하기'}</button></div>${bParentBox()}`;
   const ms = bMission(), wr = bWrongs(), due = wr.filter(w=>w.isDue).length;
   const mocks = B.data.mocks||[], lastMock = mocks.at(-1), best = mocks.length?Math.max(...mocks.map(m=>Math.round(m.score/m.max*100))):null;
-  let h = `<div class="bullhero"><div style="display:flex;align-items:center;gap:12px"><div style="font-size:46px">🐂</div>
+  let h = `<div class="bullhero"><div style="display:flex;align-items:center;gap:12px"><div class="bullface">🐂</div>
     <div style="flex:1"><div class="j" style="font-size:22px">황소 도전 ${dd!==null?`<span class="dday">D-${Math.max(0,dd)}</span>`:''}</div>
     <div style="opacity:.9">${ph.n}단계 · ${ph.t} (${wk}주차)</div></div></div>
     <div class="phases">${B_PHASE.map(p=>`<div class="${p.n<ph.n?'done':p.n===ph.n?'on':''}"><b>${p.n}</b>${p.t}</div>`).join('')}</div></div>`;
@@ -237,7 +239,7 @@ function viewBullRun(){
     <div class="exclock j" id="bClock">${r.endsAt?'--:--':'0:00'}</div><button class="btn gray sm" onclick="bQuit()">${r.mode==='diag'?'💾 저장하고 나가기':'나가기'}</button></div>
     ${mock?`<div class="jump">${r.list.map((x,k)=>`<button class="${(r.ans[x.pid]??'')!==''?'done':''} ${k===r.i?'cur':''}" onclick="bGo(${k})">${k+1}</button>`).join('')}</div>`
       :`<div class="prog" style="margin:10px 0 0"><i style="width:${(Object.keys(r.checked).length)/r.list.length*100}%"></i></div>`}
-    <div class="card bq"><div class="qhead"><span class="chip" style="--c:#636E72">${a.e} ${a.n}</span><span class="lvb" style="background:${B_LVC[p.level]}">L${p.level} ${B_LV[p.level]}</span>
+    <div class="card bq">${mock?'':bFoe(p)}<div class="qhead"><span class="chip" style="--c:#636E72">${a.e} ${a.n}</span><span class="lvb" style="background:${B_LVC[p.level]}">L${p.level} ${B_LV[p.level]}</span>
       ${r.twin?.[p.pid]?`<span class="tag" style="background:#FFF3CD">${r.twinSame[p.pid]?'👯 쌍둥이 문제':'👯 비슷한 문제'}</span>`:''}${p.gen?'<span class="tag" style="background:#EFE5FA">🤖 AI 문제</span>':''}<span class="pts">${mock?'5점':`+${B_XP[p.level]} XP`}</span></div>
       <div class="qtext" style="font-size:18px">${p.q}</div>${p.fig?`<div class="fig">${p.fig}</div>`:''}
       ${input}

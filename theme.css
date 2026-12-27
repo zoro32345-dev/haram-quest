@@ -1,0 +1,48 @@
+/* 하람 퀘스트 · 판타지 모험 디자인 (index.html의 기본 스타일 위에 덮어씀). 그림은 art/ */
+:root{--main:#5B3FB8;--main-d:#3D2788;--gold:#F6C453;--gold-d:#C98F1F;--green:#0E9F8E;--green-d:#0A7468;
+  --bg:#2B1F63;--card:#FFFBF1;--line:#EADFC6;--ink:#2B2150;--sub:#6F6587}
+html{background:#2B1F63}
+body{background:none}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:#3B2C86 url(art/bg.webp) center/cover no-repeat}
+.top{background:linear-gradient(180deg,#2A1B63,#3D2788);border-bottom:2px solid var(--gold-d)}
+.nav{background:#2A1B63;border-top:2px solid var(--gold-d)}
+.nav button{color:#CFC4F2}.nav button.on{color:var(--gold)}
+.nav button .ni{filter:none;opacity:.6}.nav button.on .ni{opacity:1}
+/* 배경 위에 바로 놓이는 글자 */
+.h2,.lbl,.empty,.logo{color:#fff;text-shadow:0 2px 6px rgba(20,10,60,.75)}
+.h2 small,.empty,.setup>.muted,.setup>p,main>.muted,.wrap>.muted,.wrap>p.muted,.msg .who,.msg .tm{color:#EDE7FF;text-shadow:0 1px 4px rgba(20,10,60,.8)}
+.wrap>p.muted a{color:var(--gold)}
+.card .h2,.card .lbl,.card.empty,.card .empty,.modal .h2,.modal .lbl,.modal .empty{color:var(--ink);text-shadow:none}
+.card.empty p,.card .h2 small{color:var(--sub);text-shadow:none}
+.h2 small .btn{text-shadow:none}
+/* 양피지 카드 */
+.card,.quest,.stat,.shopitem,.coupon,.gcard,.bdg{border:1.5px solid #E3CF9E;box-shadow:0 4px 14px rgba(20,10,60,.28)}
+.quest{border-left:7px solid var(--c,#999)}
+.coupon{border-style:dashed}
+.hero{background:linear-gradient(140deg,rgba(74,50,160,.9),rgba(42,27,99,.92));border:2px solid var(--gold-d);box-shadow:0 6px 18px rgba(20,10,60,.4)}
+.chatbar{background:#33256F;border-color:var(--gold-d)}
+.seg,.datesep{background:#E9E0F8}
+.toast{border:1.5px solid var(--gold)}
+/* 황소 */
+.bullhero{background:linear-gradient(90deg,rgba(35,20,90,.88) 25%,rgba(35,20,90,.12) 75%),#2A1B63 url(art/bull.webp) right 30%/cover;border:2px solid var(--gold);min-height:200px;
+  display:flex;flex-direction:column;justify-content:space-between;text-shadow:0 2px 6px rgba(10,5,40,.9)}
+.bullhero .bullface{display:none}
+.bullhero .btn{align-self:flex-start;text-shadow:none}
+.phases div{background:rgba(30,18,80,.72)}.phases div.done{background:rgba(14,120,108,.85)}
+.phases div.on{background:var(--gold);color:#4A3000;text-shadow:none}
+.bullmission{border:2px solid var(--gold)}
+.rkcard .flag{display:block;width:92px;height:92px;object-fit:contain;margin:0 auto 2px}
+.ticket img{width:24px;height:24px;object-fit:contain;vertical-align:-6px;margin-right:4px}
+.coach{background:#F8F3FF;border-color:var(--gold-d)}
+.coach .owl{width:58px;height:58px;object-fit:contain;flex:none}
+/* 문제마다 만나는 몬스터 */
+.foe{display:flex;align-items:center;gap:12px;border-radius:16px;padding:8px 14px;margin-bottom:10px;color:#fff;background:linear-gradient(90deg,#33256F,#5B3FB8)}
+.foe img{width:76px;height:76px;object-fit:contain;animation:foe 2.6s ease-in-out infinite}
+@keyframes foe{50%{transform:translateY(-5px)}}
+.victory{display:flex;flex-direction:column;align-items:center;background:radial-gradient(circle at 50% 35%,#7A5AD8,#33256F);border:2px solid var(--gold)}
+.victory.hard{background:radial-gradient(circle at 50% 35%,#C9891B,#4A2A8C)}
+.victory img{width:120px;height:120px;object-fit:contain}
+@media (prefers-reduced-motion:reduce){.foe img{animation:none}}
+/* 카드 안 글자는 다시 어둡게, 어두운 채팅 막대의 작은 글은 밝게 */
+.card.muted,.wrap>.card.muted{color:var(--sub);text-shadow:none}
+.chatbar .muted,.chatbar p,.chatbar small{color:#D9CFF7}

@@ -21,7 +21,7 @@ function rkCard(){
   const logs = bLogs(), now = rkOf(logs), was = rkOf(logs.filter(l=>l.day<today())), wk = rkOf(logs.filter(l=>l.day<addDays(today(),-6)));
   const up = was.rank-now.rank, wup = wk.rank-now.rank;
   const best = B_AREAS.slice().sort((a,b)=>now.th[b.k]-now.th[a.k])[0], goal = [50,40,30,20,15,10,7,5,3,2,1,.5,.1].find(t=>t<now.top);
-  return `<div class="h2">🏔️ 가상 전국 등수</div><div class="card rkcard"><div style="text-align:center"><span class="pbadge">재미로 보는 추정</span>
+  return `<div class="h2">🏔️ 가상 전국 등수</div><div class="card rkcard"><div style="text-align:center"><img class="flag" src="art/flag.webp" alt=""><span class="pbadge">재미로 보는 추정</span>
     <div class="bigscore j">${rkN(now.rank)}<small>등</small></div><div class="muted">초4 40만 명 중 · 상위 약 ${fmtTop(now.top)}%</div>
     <div class="j" style="margin-top:6px;color:${up>0?'var(--green)':'var(--sub)'}">${up>0?`▲ 오늘 ${rkN(up)}등 올랐어!`:up<0?`오늘 ${rkN(-up)}등 내려감 · 다음 문제로 만회해 보자!`:'문제를 풀면 등수가 움직여요'}</div>
     ${wup>0?`<div class="muted">일주일 전보다 ${rkN(wup)}등 위</div>`:''}</div>
