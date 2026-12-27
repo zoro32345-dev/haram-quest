@@ -498,3 +498,72 @@ revoke all on public.hq_photo from anon, authenticated;
 -- 🏆 황소 모의고사: 기본(점수÷2) + 난이도(정답 1개 5) + 성과(60점 기준 경시 300·심화 200·실력 100·일품 50), 3일에 한 번
 -- 🧠 영재원 모의고사: 기본(점수÷4+10) + 어려운 과제 50 + 성과(90% 150·80% 100·70% 60·60% 30)
 -- 내역은 hq_bull_day.bonus / hq_bull_mock.bonus / hq_exam.bonus 에 {base, diff, perf}. 마이그레이션 haram_quest_hard_bonus
+
+-- ───────── 🎟️ 힌트권 + 문답 오답 도우미 (2026-12-27 추가, 하람이 아이디어) ─────────
+-- hq_hint : 힌트권 장부. delta 합계가 남은 장수. (kind, ref)가 같으면 한 번만 기록돼 두 번 받거나 두 번 쓰지 않음
+--   시작 선물 3 · 힌트 없이 맞힌 황소 문제 5개마다 1 · 황소 미션 완료 2 (70% 이상이면 +1) · 올클리어 1 · 레벨 업 1 · 오답 스스로 해결 1
+create table if not exists public.hq_hint (
+  family_id uuid not null references public.hq_family(id) on delete cascade,
+  kind text not null check (kind in ('start','correct','mission','perf','clear','level','solved','use')),
+  ref text not null default '',
+  delta int not null,
+  created_at timestamptz not null default now(),
+  primary key (family_id, kind, ref)
+);
+alter table public.hq_hint enable row level security;
+revoke all on public.hq_hint from anon, authenticated;
+
+-- 새로 번 힌트권을 장부에 적고 남은 장수를 돌려줌 (밖에서 직접 부를 수 없음)
+create or replace function public.hq_hint_settle(v_fid uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_t0 timestamptz; v_ok int; v_bal int; v_new int;
+begin
+  perform 1 from hq_family where id = v_fid for update;
+  insert into hq_hint (family_id, kind, delta) values (v_fid, 'start', 3) on conflict do nothing;
+  select created_at into v_t0 from hq_hint where family_id = v_fid and kind = 'start';
+  select count(*) into v_ok from hq_bull_log where family_id = v_fid and correct and not coalesce(hint,false) and created_at > v_t0;
+  with g as (
+    insert into hq_hint (family_id, kind, ref, delta)
+      select v_fid, 'correct', n::text, 1 from generate_series(1, v_ok/5) n
+      union all select v_fid, 'mission', d.day::text, 2 from hq_bull_day d where d.family_id = v_fid and d.day >= (v_t0 at time zone 'Asia/Seoul')::date
+      union all select v_fid, 'perf', d.day::text, 1 from hq_bull_day d where d.family_id = v_fid and d.day >= (v_t0 at time zone 'Asia/Seoul')::date and d.correct >= d.done * 0.7
+      union all select v_fid, 'clear', c.day::text, 1 from hq_clear c where c.family_id = v_fid and c.created_at > v_t0
+      union all select v_fid, 'level', l.level::text, 1 from hq_levelup l where l.family_id = v_fid and l.reached_at > v_t0
+    on conflict do nothing returning delta)
+  select coalesce(sum(delta),0) into v_new from g;
+  select coalesce(sum(delta),0) into v_bal from hq_hint where family_id = v_fid;
+  return jsonb_build_object('left', v_bal, 'got', v_new, 'to_next', 5 - v_ok % 5);
+end $$;
+
+create or replace function public.hq_hint_get(p_code text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin return hq_hint_settle(hq_fid(p_code)); end $$;
+
+-- 힌트권 1장 쓰기. 같은 문제의 같은 단계 힌트는 하루에 한 번만 빠짐
+create or replace function public.hq_hint_use(p_code text, p_pid text, p_step int) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_fid uuid := hq_fid(p_code); v jsonb;
+  v_ref text := left(p_pid,40) || ':' || p_step || ':' || (now() at time zone 'Asia/Seoul')::date;
+begin
+  v := hq_hint_settle(v_fid);
+  if exists (select 1 from hq_hint where family_id = v_fid and kind = 'use' and ref = v_ref) then return v; end if;
+  if (v->>'left')::int < 1 then raise exception '힌트권이 없어요. 문제를 풀어서 모아 보자!'; end if;
+  insert into hq_hint (family_id, kind, ref, delta) values (v_fid, 'use', v_ref, -1);
+  return v || jsonb_build_object('left', (v->>'left')::int - 1);
+end $$;
+
+-- 오답을 스스로 해결하면 1장 (오늘 틀린 기록이 있는 문제만, 문제마다 하루 한 번)
+create or replace function public.hq_hint_solved(p_code text, p_pid text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_fid uuid := hq_fid(p_code); v_day date := (now() at time zone 'Asia/Seoul')::date; v jsonb; n int;
+begin
+  v := hq_hint_settle(v_fid);
+  if not exists (select 1 from hq_bull_log where family_id = v_fid and pid = p_pid and day = v_day and not correct) then return v; end if;
+  insert into hq_hint (family_id, kind, ref, delta) values (v_fid, 'solved', left(p_pid,40) || ':' || v_day, 1) on conflict do nothing;
+  get diagnostics n = row_count;
+  return v || jsonb_build_object('left', (v->>'left')::int + n, 'got', (v->>'got')::int + n);
+end $$;
+
+revoke execute on function public.hq_hint_settle(uuid) from public, anon, authenticated;
+revoke execute on function public.hq_hint_get(text), public.hq_hint_use(text,text,int), public.hq_hint_solved(text,text) from public;
+grant execute on function public.hq_hint_get(text), public.hq_hint_use(text,text,int), public.hq_hint_solved(text,text) to anon, authenticated;

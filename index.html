@@ -20,6 +20,8 @@
 <script src="growth.js"></script>
 <script src="bull-data.js"></script>
 <script src="bull.js"></script>
+<script src="coach.js"></script>
+<script src="rank.js"></script>
 <style>
 :root{
   --main:#6C5CE7; --main-d:#4B3BC4; --gold:#FDCB6E; --gold-d:#E1A93A; --green:#00B894; --green-d:#00916F;
@@ -253,6 +255,19 @@ textarea.lined{line-height:1.8;font-size:16px;resize:vertical}
 .bopt.right{border-color:var(--green);background:#E6F9F2}.bopt.wrong{border-color:var(--red);background:#FFECEC}
 .bres{border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
 .bres.ok{background:#E6F9F2;border:2px solid var(--green)}.bres.no{background:#FFF0F0;border:2px solid #FFB3B3}
+/* 생각 도우미(문답) · 힌트권 */
+.ticket{display:inline-block;font-family:Jua;font-size:15px;background:#FFF3CD;color:#7a5600;border:2px dashed var(--gold-d);border-radius:10px;padding:2px 10px;white-space:nowrap}
+.coach{border:2px solid #C9BDF7;background:#F7F4FF;border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.coach .talk{display:flex;flex-direction:column;gap:8px}
+.coach .talk div{border-radius:14px;padding:9px 12px;max-width:92%;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.coach .talk .c{background:#fff;border:1px solid var(--line);align-self:flex-start}
+.coach .talk .h{background:#FFF8E1;border:2px dashed var(--gold-d);align-self:flex-start}
+.coach .talk .me{background:var(--main);color:#fff;align-self:flex-end}
+.coach .say{display:flex;gap:8px}.coach .say textarea{flex:1;min-width:0;resize:none}
+.victory{border-radius:18px;padding:14px;text-align:center;color:#fff;background:linear-gradient(135deg,#6C5CE7,#4B3BC4);animation:vpop .45s cubic-bezier(.2,1.6,.4,1)}
+.victory.hard{background:linear-gradient(135deg,#E17055,#A4262C);box-shadow:0 0 0 4px var(--gold)}
+@keyframes vpop{from{transform:scale(.6);opacity:0}}
+@media (prefers-reduced-motion:reduce){.victory{animation:none}}
 .jump button.cur{outline:3px solid var(--gold)}
 table.pz{border-collapse:collapse;margin:6px auto}table.pz td{border:2px solid currentColor;width:38px;height:38px;text-align:center;font-family:Jua;font-size:18px}
 /* 4×4 칸일 때 2×2 묶음 굵은 선 */
@@ -342,7 +357,7 @@ const SUBJECTS = [
   {n:'학습지',c:'#00CEC9',s:['학습지 1회','학원 숙제','방학 숙제']},
   {n:'예체능',c:'#FD79A8',s:['피아노 연습','줄넘기 100개','그림 그리기','태권도 연습']},
   {n:'정상어학원',c:'#1E5AA8',s:['JLS 온라인 숙제','단어 외우기 (Voca)','리딩 숙제','리스닝 숙제','스피킹 녹음 (LOD)','단어 시험 준비','학원 교재 숙제'],link:'https://www.gojls.com/academy'},
-  {n:'영재원',c:'#7A3FC0',s:['영재원 연습문제 1세트','영재원 실전 모의고사 1회','틀린 문제 다시 풀기'],exam:true},
+  {n:'영재원',c:'#7A3FC0',s:['영재원 연습문제 1세트','영재원 실전 모의고사 1회','틀린 문제 다시 풀기'],exam:true},   // 2026-12-27 숨김: 지난 기록 색깔용으로만 남김
   {n:'기타',c:'#636E72',s:['책상 정리','가방 챙기기','방 정리']},
 ];
 const subjColor = n => (SUBJECTS.find(s=>s.n===n)||{c:'#636E72'}).c;
@@ -703,9 +718,6 @@ function viewHome(){
   if (td.length && !tm) h += `<p class="muted" style="text-align:center;margin-top:14px">💡 자기 전에 <a href="#" onclick="S.planDay=addDays(today(),1);go('plan');return false">내일 퀘스트</a>도 미리 짜 두면 멋져!</p>`;
   h += bullHomeCard();
   h += growthHomeCards();
-  const exP = (S.data.exams||[]).filter(e=>e.status==='pending').length;
-  h += `<div class="card excta" onclick="S.tab='exam';EX.view='list';render();scrollTo(0,0)"><div style="font-size:40px">🧠</div>
-    <div style="flex:1"><div class="j" style="font-size:19px">영재원 도전</div><div class="muted">연습문제 5세트 · 실전 모의고사 5회${exP?` · ⏳ 채점 중 ${exP}개`:''}</div></div><span class="j" style="font-size:22px;color:var(--main)">›</span></div>`;
   h += `<div class="h2">🏅 배지</div><div class="badges">${badges().map(b=>`<div class="bdg ${b.on?'':'off'}"><div class="e">${b.e}</div><div class="t">${b.t}</div></div>`).join('')}</div>`;
   return h;
 }
@@ -751,7 +763,7 @@ function viewPlan(){
   if (!list.length && prev.length) h += `<button class="btn gray block" onclick="copyPrev()">📋 전날 퀘스트 ${prev.length}개 그대로 가져오기</button>`;
   h += `<button class="btn block" style="margin-top:10px;background:#1E5AA8;box-shadow:0 4px 0 #123C73" onclick="jlsPick()">🏫 정상어학원 숙제 넣기</button>`;
   h += `<div class="card"><div class="j" style="font-size:20px">＋ 새 퀘스트 만들기</div>
-    <span class="lbl">과목</span><div class="chips">${SUBJECTS.map(s=>`<button class="pick ${s.n===fm.subject?'on':''}" style="--c:${s.c}" onclick="S.form.subject='${s.n}';render()">${s.n}</button>`).join('')}</div>
+    <span class="lbl">과목</span><div class="chips">${SUBJECTS.filter(s=>!s.exam).map(s=>`<button class="pick ${s.n===fm.subject?'on':''}" style="--c:${s.c}" onclick="S.form.subject='${s.n}';render()">${s.n}</button>`).join('')}</div>
     <span class="lbl">무엇을 할까?</span><input class="field" id="qTitle" maxlength="40" placeholder="예) ${esc(subj.s[0])}">
     <div class="sugg">${subj.s.map(x=>`<button onclick="$('#qTitle').value=this.textContent">${esc(x)}</button>`).join('')}</div>
     <span class="lbl">얼마나?</span><div class="chips">${MINUTES.map(m=>`<button class="pick ${m===fm.minutes?'on':''}" onclick="S.form.minutes=${m};render()">${m}분</button>`).join('')}</div>
@@ -1237,11 +1249,10 @@ function bindView(){
   if ($('#bInput')){ $('#bInput').onkeydown = e=>{ if(e.key==='Enter'){ e.preventDefault(); if(B.run&&B.run.mode==='mock'){ bSaveInput(); if(B.run.i<B.run.list.length-1) bGo(B.run.i+1); } else if(B.run&&!B.run.checked[B.run.list[B.run.i].pid]) bCheck(); } }; if(!B.run.checked[B.run.list[B.run.i].pid]) $('#bInput').focus({preventScroll:true}); }
   if (S.tab==='exam' && EX.view==='detail') bindExamDetail();
 }
-/* 퀘스트 카드의 바로가기 (정상어학원 사이트 / 영재원 도전) */
+/* 퀘스트 카드의 바로가기 (정상어학원 사이트) */
 function questLink(t){
   const s = SUBJECTS.find(x=>x.n===t.subject); if (!s) return '';
   if (s.link) return `<a class="qlink" href="${s.link}" target="_blank" rel="noopener">🌐 정상어학원 열기</a>`;
-  if (s.exam) return `<a class="qlink" href="#" onclick="S.tab='exam';EX.view='list';render();scrollTo(0,0);return false">🧠 영재원 도전 열기</a>`;
   return '';
 }
 /* 정상어학원 숙제 한 번에 넣기 */

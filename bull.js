@@ -98,7 +98,7 @@ async function openBull(){
   S.tab='bull'; B.view='home'; B.run=null; render(); scrollTo(0,0);
   await bLoad(); B.force=true; render(); B.force=false;
 }
-async function bLoad(){ try{ B.data = await rpc('hq_bull_get',{p_code:S.code}); }catch(e){ toast('😥 '+e.message); } }
+async function bLoad(){ try{ B.data = await rpc('hq_bull_get',{p_code:S.code}); await cLoadTickets(); }catch(e){ toast('😥 '+e.message); } }
 function bRender(){ B.force=true; render(); B.force=false; }
 
 /* ── 황소 홈 ── */
@@ -124,6 +124,7 @@ function viewBull(){
       : `<button class="btn block" onclick="bStartMission()">${ms.done?'이어서 풀기':'미션 시작'} · 약 60분</button>
          <div class="muted" style="margin-top:6px">오답 복습 · 영역별 내 레벨 · 한 단계 위 도전 · 다 풀면 보상!</div>
          <div class="bonusbox" style="justify-content:flex-start;margin-top:8px"><span class="bd">💪 어려운 문제 정답마다 +5~30코인</span><span class="bp">🌟 7개 이상 맞히면 +30~100코인</span></div>`}</div>`;
+  h += rkCard() + cTicketCard();
   const dp = bDiagProgress();
   if (dp.n) h += `<div class="card" style="border:2px solid var(--gold);background:#FFF8E5"><div class="j" style="font-size:18px">💾 진단평가 다시 보기 · ${dp.n}/18 저장됨</div>
     <div class="muted">남은 ${18-dp.n}문제를 풀면 새 레벨이 정해져요. 그 전까지는 예전 레벨로 미션이 나와요.</div>
@@ -166,7 +167,7 @@ function bStart(mode, pids, opts={}){
   const list = pids.map(bById).filter(Boolean);
   if (!list.length) return toast('풀 문제가 없어요');
   B.run = { mode, list, i:0, ans:{}, hint:{}, checked:{}, ok:{}, t0:Date.now(), qt:Date.now(), endsAt: opts.minutes ? Date.now()+opts.minutes*60000 : 0, title: opts.title||'' };
-  if (mode==='daily'){ const done = new Set(bLogs().filter(l=>l.day===today() && (l.mode==='daily'||l.mode==='review')).map(l=>l.pid)); const k = list.findIndex(p=>!done.has(p.pid)); B.run.i = k<0?0:k; list.forEach(p=>{ if(done.has(p.pid)){ B.run.checked[p.pid]=true; B.run.ok[p.pid]=bLogs().filter(l=>l.pid===p.pid&&l.day===today()).at(-1)?.c; } }); }
+  if (mode==='daily'){ const done = new Set(bLogs().filter(l=>l.day===today() && (l.mode==='daily'||l.mode==='review')).map(l=>l.pid)); const k = list.findIndex(p=>!done.has(p.pid)); B.run.i = k<0?list.length-1:k; list.forEach(p=>{ if(done.has(p.pid)){ B.run.checked[p.pid]=true; B.run.ok[p.pid]=bLogs().filter(l=>l.pid===p.pid&&l.day===today()).at(-1)?.c; } }); }
   bRender(); scrollTo(0,0); bTick();
 }
 function bStartDiag(retake){
@@ -228,33 +229,35 @@ function bTick(){
 }
 function viewBullRun(){
   const r = B.run, p = r.list[r.i], mock = r.mode==='mock', a = bArea(p.area);
-  const v = r.ans[p.pid] ?? '', checked = !mock && r.checked[p.pid], ok = r.ok[p.pid];
+  const v = r.ans[p.pid] ?? '', checked = !mock && r.checked[p.pid], ok = r.ok[p.pid], solving = checked && cSolving(p), own = checked && cOn(p) && cState(p).solved, lock = checked && !solving;
   let input;
-  if (p.type==='choice') input = `<div class="opts">${p.choices.map((c,k)=>`<button class="opt bopt ${String(v)===String(k)?'sel':''} ${checked&&k===p.answer?'right':''} ${checked&&String(v)===String(k)&&!ok?'wrong':''}" ${checked?'disabled':''} onclick="bSetAns(${k})"><b>${'①②③④'[k]}</b> ${c}</button>`).join('')}</div>`;
-  else input = `<div class="ans"><input class="field bnum" id="bInput" inputmode="decimal" autocomplete="off" value="${esc(v)}" ${checked?'disabled':''} placeholder="답"> ${p.unit?`<span class="j" style="font-size:20px">${esc(p.unit)}</span>`:''}</div>`;
+  if (p.type==='choice') input = `<div class="opts">${p.choices.map((c,k)=>`<button class="opt bopt ${String(v)===String(k)?'sel':''} ${lock&&(ok||own)&&k===p.answer?'right':''} ${solving&&cState(p).wrong.includes(String(k))?'wrong':''}" ${lock?'disabled':''} onclick="bSetAns(${k})"><b>${'①②③④'[k]}</b> ${c}</button>`).join('')}</div>`;
+  else input = `<div class="ans"><input class="field bnum" id="bInput" inputmode="decimal" autocomplete="off" value="${esc(v)}" ${lock?'disabled':''} placeholder="답"> ${p.unit?`<span class="j" style="font-size:20px">${esc(p.unit)}</span>`:''}</div>`;
   let h = `<div id="bullRun"><div class="exbar"><div><div class="j" style="font-size:15px">${esc(r.title)}</div><div style="font-size:12px;opacity:.85">${r.mode==='diag'?`${(r.diagDone0||0)+r.i+1} / 18 · 푼 문제는 바로 저장돼요`:`${r.i+1} / ${r.list.length}`}</div></div>
     <div class="exclock j" id="bClock">${r.endsAt?'--:--':'0:00'}</div><button class="btn gray sm" onclick="bQuit()">${r.mode==='diag'?'💾 저장하고 나가기':'나가기'}</button></div>
     ${mock?`<div class="jump">${r.list.map((x,k)=>`<button class="${(r.ans[x.pid]??'')!==''?'done':''} ${k===r.i?'cur':''}" onclick="bGo(${k})">${k+1}</button>`).join('')}</div>`
       :`<div class="prog" style="margin:10px 0 0"><i style="width:${(Object.keys(r.checked).length)/r.list.length*100}%"></i></div>`}
     <div class="card bq"><div class="qhead"><span class="chip" style="--c:#636E72">${a.e} ${a.n}</span><span class="lvb" style="background:${B_LVC[p.level]}">L${p.level} ${B_LV[p.level]}</span>
-      ${p.gen?'<span class="tag" style="background:#EFE5FA">🤖 AI 문제</span>':''}<span class="pts">${mock?'5점':`+${B_XP[p.level]} XP`}</span></div>
+      ${r.twin?.[p.pid]?`<span class="tag" style="background:#FFF3CD">${r.twinSame[p.pid]?'👯 쌍둥이 문제':'👯 비슷한 문제'}</span>`:''}${p.gen?'<span class="tag" style="background:#EFE5FA">🤖 AI 문제</span>':''}<span class="pts">${mock?'5점':`+${B_XP[p.level]} XP`}</span></div>
       <div class="qtext" style="font-size:18px">${p.q}</div>${p.fig?`<div class="fig">${p.fig}</div>`:''}
       ${input}
       ${!mock && !checked && r.hint[p.pid] ? `<div class="aibox">💡 ${esc(p.hint)}</div>` : ''}
-      ${checked ? `<div class="bres ${ok?'ok':'no'}"><div class="j" style="font-size:22px">${ok?'⭕ 정답!':'✖ 아쉬워요'}</div>
-        ${ok?'':`<div>정답: <b>${p.type==='choice'?'①②③④'[p.answer]+' '+p.choices[p.answer]:esc(String(p.answer))+(p.unit?' '+esc(p.unit):'')}</b></div>`}
-        <div class="explain" style="color:var(--ink)">📝 ${p.solution}</div>${p.gen?`<button class="btn gray sm" style="margin-top:6px" onclick="bReport(${p.gen})">🚩 문제가 이상해요</button>`:''}</div>` : ''}
+      ${checked && (ok||own) ? `<div class="bres ok">${cVictory(p)}${rkMove(p)}
+        ${own?`<details><summary class="j">📝 다른 풀이와 견주어 보기</summary><div class="explain" style="color:var(--ink)">${p.solution}</div></details>`:`<div class="explain" style="color:var(--ink)">📝 ${p.solution}</div>`}</div>` : ''}
+      ${checked && !ok && !own ? (solving ? cHtml(p) : `<div class="bres no"><div class="j" style="font-size:20px">📕 오답노트에 담아 뒀어</div><div>정답은 비밀! 나중에 다시 도전해서 네가 직접 찾아보자.</div></div>`) : ''}
+      ${checked && p.gen ? `<button class="btn gray sm" style="margin-top:6px" onclick="bReport(${p.gen})">🚩 문제가 이상해요</button>` : ''}
     </div>
     <div style="display:flex;gap:10px">${mock ? `<button class="btn gray" ${r.i===0?'disabled':''} onclick="bGo(${r.i-1})">← 이전</button>
         ${r.i<r.list.length-1?`<button class="btn" style="flex:1" onclick="bSaveInput();bGo(${r.i+1})">다음 →</button>`:`<button class="btn gold" style="flex:1" onclick="bSaveInput();bSubmitMock(false)">제출하기</button>`}`
+      : solving ? `<button class="btn gray" onclick="bNext()">나중에 할래</button><button class="btn" style="flex:1" onclick="cRetry()">⚔️ 다시 도전</button>`
+      : checked && cTwinOk(p) ? `<button class="btn gray" onclick="bNext()">넘어가기</button><button class="btn gold" style="flex:1" ${cState(p).twinWait?'disabled':''} onclick="cTwin()">${cState(p).twinWait?'👯 문제를 만드는 중…':'👯 비슷한 문제 하나 더!'}</button>`
       : checked ? `<button class="btn green block" onclick="bNext()">${r.i<r.list.length-1?'다음 문제 →':'결과 보기 🎉'}</button>`
-      : `${r.hint[p.pid]||!p.hint?'':`<button class="btn gray" onclick="bHint()">💡 힌트</button>`}<button class="btn" style="flex:1" onclick="bCheck()">확인</button>`}</div></div>`;
+      : `${r.hint[p.pid]||!p.hint?'':`<button class="btn gray" onclick="bHint()">${B.ticket?`🎟️ 힌트 (${B.ticket.left}장)`:'💡 힌트'}</button>`}<button class="btn" style="flex:1" onclick="bCheck()">확인</button>`}</div></div>`;
   return h;
 }
 function bSetAns(k){ const r=B.run, p=r.list[r.i]; r.ans[p.pid]=k; bRender(); }
 function bSaveInput(){ const el=$('#bInput'); if(el && B.run) B.run.ans[B.run.list[B.run.i].pid]=el.value.trim(); }
 function bGo(k){ bSaveInput(); B.run.i=Math.max(0,Math.min(B.run.list.length-1,k)); B.run.qt=Date.now(); bRender(); scrollTo(0,0); }
-function bHint(){ const r=B.run; bSaveInput(); r.hint[r.list[r.i].pid]=true; bRender(); }
 function bIsRight(p, v){
   if (v===undefined || v===null || String(v).trim()==='') return false;
   if (p.type==='choice') return Number(v)===Number(p.answer);
@@ -264,12 +267,14 @@ function bIsRight(p, v){
 async function bCheck(){
   const r=B.run, p=r.list[r.i]; bSaveInput();
   const v = r.ans[p.pid]; if (v===undefined || String(v).trim()==='') return toast('답을 넣어 줘!');
-  const ok = bIsRight(p, v); r.checked[p.pid]=true; r.ok[p.pid]=ok;
-  ok ? (beep([659,880],.08), confetti(40)) : beep([330,262],.12);
+  const ok = bIsRight(p, v); if (r.checked[p.pid]) return; r.checked[p.pid]=true; r.ok[p.pid]=ok; r.combo = ok ? (r.combo||0)+1 : 0;
+  const from = rkNow().rank;
+  ok ? (beep(p.level>=3?[523,659,784,1047]:[659,880],.09), confetti(p.level>=3?160:40)) : beep([330,262],.12);
   bRender();
-  const mode = r.mode==='daily' && bWrongs().some(w=>w.pid===p.pid) ? 'review' : r.mode;
+  const mode = r.twin?.[p.pid] ? 'free' : r.mode==='daily' && bWrongs().some(w=>w.pid===p.pid) ? 'review' : r.mode;
   try{ await rpc('hq_bull_answer',{p_code:S.code,p_pid:p.pid,p_area:p.area,p_level:p.level,p_correct:ok,p_answer:String(v),p_ms:Date.now()-r.qt,p_hint:!!r.hint[p.pid],p_mode:mode});
-    (B.data.logs=B.data.logs||[]).push([p.pid, ok?1:0, today(), mode, p.area, p.level, r.hint[p.pid]?1:0]); }
+    (B.data.logs=B.data.logs||[]).push([p.pid, ok?1:0, today(), mode, p.area, p.level, r.hint[p.pid]?1:0]);
+    r.rank = {...r.rank, [p.pid]:{from, to:rkNow().rank}}; cShow(p); if (ok) cLoadTickets().then(()=>cShow(p)); }
   catch(e){ toast('😥 기록하지 못했어요: '+e.message); }
 }
 async function bNext(){
@@ -297,7 +302,7 @@ async function bNext(){
   }
   bRender(); scrollTo(0,0);
 }
-const bCheer = r => r>=0.9 ? '완벽해! 황소가 기다리고 있어 🐂🔥' : r>=0.7 ? '아주 잘했어! 틀린 문제는 오답노트에서 다시 만나자 📕' : r>=0.5 ? '좋아, 절반 넘게 해냈어! 풀이를 꼭 읽어 보자 ✨' : '어려운 문제였지? 틀린 만큼 크는 거야. 내일 또 도전! 💪';
+const bCheer = r => r>=0.9 ? '완벽해! 황소가 기다리고 있어 🐂🔥' : r>=0.7 ? '아주 잘했어! 틀린 문제는 오답노트에서 다시 만나자 📕' : r>=0.5 ? '좋아, 절반 넘게 해냈어! 틀린 문제는 다시 도전해 보자 ✨' : '어려운 문제였지? 틀린 만큼 크는 거야. 내일 또 도전! 💪';
 async function bFinishDiag(prog){
   const r = B.run || {list:[], ok:{}, title: B.data?.state?.diag ? '진단평가 다시 보기' : '진단평가'}, diag={}; const per={};
   const prev = prog ? prog.done : (r.diagPrev || {});
@@ -340,14 +345,14 @@ function viewBullMockResult(){
     <p>${pct>=80?'황소 실전 수준에 가까워요! 🐂🔥':pct>=60?'좋아요! 틀린 유형만 잡으면 돼요 💪':'실전은 원래 어려워요. 영역별로 차근차근 올라가요 ✨'}</p></div>
     ${predictHtml(m.score, m.max, 'bull')}
     <div class="h2">영역별</div><div class="card">${B_AREAS.map(a=>{ const x=m.per[a.k]||[0,0]; return `<div class="sbar"><span class="j" style="font-size:14px">${a.e} ${a.n}</span><div class="sbt"><i style="width:${x[1]?x[0]/x[1]*100:0}%;background:var(--main)"></i></div><b>${x[0]}/${x[1]}</b></div>`; }).join('')}</div>
-    <div class="h2">틀린 문제 풀이</div>`;
+    <div class="h2">틀린 문제</div>${m.res.some(x=>!x.ok)?`<div class="card"><div class="muted">정답은 비밀이에요. 생각 도우미와 함께 스스로 찾아보자!</div><button class="btn block" style="margin-top:10px" onclick="bRetryMock()">🧭 틀린 문제 다시 도전하기</button></div>`:''}`;
   h += m.res.filter(x=>!x.ok).map(x=>`<div class="card q2"><div class="qhead"><span class="chip" style="--c:#636E72">${bArea(x.p.area).e} ${bArea(x.p.area).n}</span><span class="lvb" style="background:${B_LVC[x.p.level]}">L${x.p.level}</span></div>
     <div class="qtext">${x.p.q}</div>${x.p.fig?`<div class="fig">${x.p.fig}</div>`:''}
     <div class="myans">내 답: ${x.a===undefined||x.a===''?'(안 풀었어요)':x.p.type==='choice'?'①②③④'[x.a]+' '+x.p.choices[x.a]:esc(x.a)}</div>
-    <div class="myans" style="color:var(--green)">정답: ${x.p.type==='choice'?'①②③④'[x.p.answer]+' '+x.p.choices[x.p.answer]:esc(String(x.p.answer))+(x.p.unit?' '+esc(x.p.unit):'')}</div>
-    <div class="explain">📝 ${x.p.solution}</div></div>`).join('') || `<div class="card">모두 맞혔어요! 🎉</div>`;
+    </div>`).join('') || `<div class="card">모두 맞혔어요! 🎉</div>`;
   return h;
 }
+function bRetryMock(){ const ids = B.mockResult.res.filter(x=>!x.ok).map(x=>x.p.pid); bStart('free', ids, {title:'모의고사 오답 도전'}); }
 async function bQuit(){
   const r=B.run; if(!r) return;
   if (r.mode==='diag'){ const n = (r.diagDone0||0) + Object.keys(r.checked).length; toast(`💾 ${n}/18 저장했어요. 다음에 이어서 풀 수 있어요`); }
