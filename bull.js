@@ -244,7 +244,7 @@ function viewBullRun(){
       ${r.twin?.[p.pid]?`<span class="tag" style="background:#FFF3CD">${r.twinSame[p.pid]?'👯 쌍둥이 문제':'👯 비슷한 문제'}</span>`:''}${p.gen?'<span class="tag" style="background:#EFE5FA">🤖 AI 문제</span>':''}<span class="pts">${mock?'5점':`+${B_XP[p.level]} XP`}</span></div>
       <div class="qtext" style="font-size:18px">${p.q}</div>${p.fig?`<div class="fig">${p.fig}</div>`:''}
       ${input}
-      ${!mock && !checked && r.hint[p.pid] ? `<div class="aibox">💡 ${esc(p.hint)}</div>` : ''}
+      ${!mock && !checked && r.hint[p.pid] ? `<div class="aibox">🧭 ${esc(r.hint[p.pid])}</div>` : ''}
       ${checked && (ok||own) ? `<div class="bres ok">${cVictory(p)}${rkMove(p)}
         ${own?`<details><summary class="j">📝 다른 풀이와 견주어 보기</summary><div class="explain" style="color:var(--ink)">${p.solution}</div></details>`:`<div class="explain" style="color:var(--ink)">📝 ${p.solution}</div>`}</div>` : ''}
       ${checked && !ok && !own ? (solving ? cHtml(p) : `<div class="bres no"><div class="j" style="font-size:20px">📕 오답노트에 담아 뒀어</div><div>정답은 비밀! 나중에 다시 도전해서 네가 직접 찾아보자.</div></div>`) : ''}
@@ -255,7 +255,7 @@ function viewBullRun(){
       : solving ? `<button class="btn gray" onclick="bNext()">나중에 할래</button><button class="btn" style="flex:1" onclick="cRetry()">⚔️ 다시 도전</button>`
       : checked && cTwinOk(p) ? `<button class="btn gray" onclick="bNext()">넘어가기</button><button class="btn gold" style="flex:1" ${cState(p).twinWait?'disabled':''} onclick="cTwin()">${cState(p).twinWait?'👯 문제를 만드는 중…':'👯 비슷한 문제 하나 더!'}</button>`
       : checked ? `<button class="btn green block" onclick="bNext()">${r.i<r.list.length-1?'다음 문제 →':'결과 보기 🎉'}</button>`
-      : `${r.hint[p.pid]||!p.hint?'':`<button class="btn gray" onclick="bHint()">${B.ticket?`🎟️ 힌트 (${B.ticket.left}장)`:'💡 힌트'}</button>`}<button class="btn" style="flex:1" onclick="bCheck()">확인</button>`}</div></div>`;
+      : `${r.hint[p.pid]?'':`<button class="btn gray" ${r.hintBusy?'disabled':''} onclick="bHint()">${r.hintBusy?'생각 중…':B.ticket?`🎟️ 생각 질문 (${B.ticket.left}장)`:'🧭 생각 질문'}</button>`}<button class="btn" style="flex:1" onclick="bCheck()">확인</button>`}</div></div>`;
   return h;
 }
 function bSetAns(k){ const r=B.run, p=r.list[r.i]; r.ans[p.pid]=k; bRender(); }
