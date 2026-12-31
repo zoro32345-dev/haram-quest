@@ -3,8 +3,8 @@
   "short_name": "하람퀘스트",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#F4F1FF",
-  "theme_color": "#6C5CE7",
+  "background_color": "#0C1218",
+  "theme_color": "#0C1218",
   "icons": [
     {
       "src": "icon-192.png",

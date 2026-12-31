@@ -567,3 +567,96 @@ end $$;
 revoke execute on function public.hq_hint_settle(uuid) from public, anon, authenticated;
 revoke execute on function public.hq_hint_get(text), public.hq_hint_use(text,text,int), public.hq_hint_solved(text,text) from public;
 grant execute on function public.hq_hint_get(text), public.hq_hint_use(text,text,int), public.hq_hint_solved(text,text) to anon, authenticated;
+
+-- ───────── 🎁 등급 상자 + 황소 이벤트 (2026-12-30 추가, 하람이 아이디어) ─────────
+-- hq_box : 잘했을 때 받는 선물 상자. 코인으로는 살 수 없고, (kind, ref)가 같으면 한 번만 생김
+--   q(상자 질) 0 끝까지 해냄 · 1 잘함 · 2 아주 잘함 → 질이 높을수록 높은 등급이 잘 나옴
+--   황소 미션(70%↑ 1, 90%↑ 2, 그 밖 0) · 황소 모의고사(20점↑ 1, 40점↑ 2) · 올클리어 3번마다 1 · 레벨 업 1(5레벨마다 2) · 이벤트 성공 1~2
+-- 등급 0 일반 · 1 희귀 · 2 영웅 · 3 신화 · 4 전설 · 5 울트라. 뽑기는 서버에서만 함
+alter table public.hq_hint drop constraint if exists hq_hint_kind_check;
+alter table public.hq_hint add constraint hq_hint_kind_check check (kind in ('start','correct','mission','perf','clear','level','solved','use','box'));
+create table if not exists public.hq_box (
+  id bigserial primary key,
+  family_id uuid not null references public.hq_family(id) on delete cascade,
+  kind text not null check (kind in ('start','mission','mock','clear','level','event')),
+  ref text not null default '',
+  q int not null check (q between 0 and 2),
+  rarity int, coins int, hints int,
+  created_at timestamptz not null default now(),
+  opened_at timestamptz,
+  unique (family_id, kind, ref)
+);
+alter table public.hq_box enable row level security;
+revoke all on public.hq_box from anon, authenticated;
+
+-- 그날의 이벤트: 토요일은 보스전, 다른 날은 세 번에 한 번쯤 (가족과 날짜로 정해져 하루 동안 바뀌지 않음)
+create or replace function public.hq_event_on(v_fid uuid, v_day date) returns text
+language sql immutable set search_path = public as $$
+  select case when extract(dow from v_day) = 6 then 'boss' when h % 100 < 35 then (array['combo','hunt'])[1 + (h / 100) % 2] end
+  from (select ('x' || substr(md5(v_fid::text || v_day::text), 1, 6))::bit(24)::int as h) x;
+$$;
+
+-- 새로 번 상자를 만들고, 안 연 상자·모은 등급·오늘 이벤트를 돌려줌 (밖에서 직접 부를 수 없음)
+create or replace function public.hq_box_settle(v_fid uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_t0 timestamptz; v_day date := (now() at time zone 'Asia/Seoul')::date; v_ev text; v_goal int; v_n int := 0; v_next jsonb;
+begin
+  perform 1 from hq_family where id = v_fid for update;
+  insert into hq_box (family_id, kind, q) values (v_fid, 'start', 1) on conflict do nothing;
+  select created_at into v_t0 from hq_box where family_id = v_fid and kind = 'start';
+  insert into hq_box (family_id, kind, ref, q)
+    select v_fid, 'mission', d.day::text, case when d.correct >= d.done * 0.9 then 2 when d.correct >= d.done * 0.7 then 1 else 0 end
+      from hq_bull_day d where d.family_id = v_fid and d.day >= (v_t0 at time zone 'Asia/Seoul')::date
+    union all select v_fid, 'mock', m.id::text, case when m.score * 60 >= m.max_score * 40 then 2 when m.score * 60 >= m.max_score * 20 then 1 else 0 end
+      from hq_bull_mock m where m.family_id = v_fid and m.xp > 0 and m.created_at > v_t0
+    union all select v_fid, 'clear', n::text, 1
+      from generate_series(1, (select count(*)::int / 3 from hq_clear c where c.family_id = v_fid and c.created_at > v_t0)) n
+    union all select v_fid, 'level', l.level::text, case when l.level % 5 = 0 then 2 else 1 end
+      from hq_levelup l where l.family_id = v_fid and l.reached_at > v_t0
+  on conflict do nothing;
+  v_ev := hq_event_on(v_fid, v_day);
+  if v_ev = 'boss' then v_goal := 2;
+    select count(distinct pid) into v_n from hq_bull_log where family_id = v_fid and day = v_day and mode in ('daily','review','free') and correct and not hint and level >= 3;
+  elsif v_ev = 'combo' then v_goal := 5;
+    select coalesce(max(c),0) into v_n from (select count(distinct pid) c from
+      (select pid, correct and not hint as ok, sum(case when correct and not hint then 0 else 1 end) over (order by id) g
+         from hq_bull_log where family_id = v_fid and day = v_day and mode in ('daily','review','free')) a where ok group by g) b;
+  elsif v_ev = 'hunt' then v_goal := 2;
+    select count(*) into v_n from hq_hint where family_id = v_fid and kind = 'solved' and ref like '%:' || v_day;
+  end if;
+  if v_ev is not null and v_n >= v_goal then
+    insert into hq_box (family_id, kind, ref, q) values (v_fid, 'event', v_day::text, case when v_ev = 'boss' then 2 else 1 end) on conflict do nothing;
+  end if;
+  select jsonb_build_object('day', v_day + n, 'type', hq_event_on(v_fid, v_day + n)) into v_next
+    from generate_series(1, 7) n where hq_event_on(v_fid, v_day + n) is not null order by n limit 1;
+  return jsonb_build_object(
+    'boxes', coalesce((select jsonb_agg(jsonb_build_object('id',id,'kind',kind,'q',q) order by id) from hq_box where family_id = v_fid and opened_at is null), '[]'::jsonb),
+    'got', coalesce((select jsonb_object_agg(rarity, c) from (select rarity, count(*) c from hq_box where family_id = v_fid and opened_at is not null group by rarity) t), '{}'::jsonb),
+    'event', case when v_ev is null then null else jsonb_build_object('type', v_ev, 'n', least(v_n, v_goal), 'goal', v_goal) end,
+    'next', v_next);
+end $$;
+
+create or replace function public.hq_box_get(p_code text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin return hq_box_settle(hq_fid(p_code)); end $$;
+
+-- 상자 열기: 등급을 뽑아 코인·힌트권을 바로 지급. 이미 연 상자는 다시 주지 않음
+create or replace function public.hq_box_open(p_code text, p_id bigint) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_fid uuid := hq_fid(p_code); b hq_box; w int[]; x numeric := random() * 100; r int := 0; s numeric := 0; v_c int; v_h int;
+begin
+  perform 1 from hq_family where id = v_fid for update;
+  select * into b from hq_box where id = p_id and family_id = v_fid for update;
+  if b.id is null then raise exception '없는 상자예요'; end if;
+  if b.opened_at is not null then raise exception '이미 연 상자예요'; end if;
+  w := case b.q when 0 then array[60,30,10,0,0,0] when 1 then array[35,30,20,10,4,1] else array[0,30,35,22,10,3] end;
+  for i in 1..6 loop s := s + w[i]; if x < s then r := i - 1; exit; end if; end loop;
+  v_c := (array[0,20,60,150,400,1000])[r + 1]; v_h := (array[1,1,1,2,2,3])[r + 1];
+  update hq_box set rarity = r, coins = v_c, hints = v_h, opened_at = now() where id = b.id;
+  update hq_family set coins = coins + v_c where id = v_fid;
+  insert into hq_hint (family_id, kind, ref, delta) values (v_fid, 'box', b.id::text, v_h) on conflict do nothing;
+  return jsonb_build_object('rarity', r, 'coins', v_c, 'hints', v_h);
+end $$;
+revoke execute on function public.hq_event_on(uuid,date), public.hq_box_settle(uuid) from public, anon, authenticated;
+revoke execute on function public.hq_box_get(text), public.hq_box_open(text,bigint) from public, anon, authenticated;
+grant execute on function public.hq_box_get(text), public.hq_box_open(text,bigint) to anon;

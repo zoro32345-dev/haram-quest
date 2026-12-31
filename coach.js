@@ -106,7 +106,7 @@ async function cRetry(){
   }
   c.solved = true; beep([523,659,784,1047],.1); confetti(p.level>=3?160:90); bRender(); cTwinPrepare(p);
   // 보기 문제를 하나씩 눌러서 찾은 것은 힌트권을 주지 않음
-  if (B.ticket && !(p.type==='choice' && c.tries>2)) try{ cGot(await rpc('hq_hint_solved',{p_code:S.code,p_pid:p.pid})); cShow(p); }catch{}
+  if (B.ticket && !(p.type==='choice' && c.tries>2)) try{ cGot(await rpc('hq_hint_solved',{p_code:S.code,p_pid:p.pid})); cShow(p); bxLoad(); }catch{}
 }
 
 /* ── 맞혔을 때 ── */

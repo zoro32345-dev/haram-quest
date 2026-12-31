@@ -98,7 +98,7 @@ async function openBull(){
   S.tab='bull'; B.view='home'; B.run=null; render(); scrollTo(0,0);
   await bLoad(); B.force=true; render(); B.force=false;
 }
-async function bLoad(){ try{ B.data = await rpc('hq_bull_get',{p_code:S.code}); await cLoadTickets(); }catch(e){ toast('😥 '+e.message); } }
+async function bLoad(){ try{ B.data = await rpc('hq_bull_get',{p_code:S.code}); await cLoadTickets(); bxLoad(); }catch(e){ toast('😥 '+e.message); } }
 function bRender(){ B.force=true; render(); B.force=false; }
 
 /* ── 황소 홈 ── */
@@ -119,6 +119,7 @@ function viewBull(){
     <div style="flex:1"><div class="j" style="font-size:22px">황소 도전 ${dd!==null?`<span class="dday">D-${Math.max(0,dd)}</span>`:''}</div>
     <div style="opacity:.9">${ph.n}단계 · ${ph.t} (${wk}주차)</div></div></div>
     <div class="phases">${B_PHASE.map(p=>`<div class="${p.n<ph.n?'done':p.n===ph.n?'on':''}"><b>${p.n}</b>${p.t}</div>`).join('')}</div></div>`;
+  h += bxEventHtml('in');
   h += `<div class="card bullmission"><div style="display:flex;align-items:center;gap:10px"><div class="j" style="font-size:20px;flex:1">⚔️ 오늘의 미션</div>
     <span class="j" style="color:var(--main);font-size:18px">${ms.done}/10</span></div>
     <div class="prog" style="margin:8px 0 12px"><i style="width:${ms.done*10}%"></i></div>
@@ -238,7 +239,7 @@ function viewBullRun(){
   let h = `<div id="bullRun"><div class="exbar"><div><div class="j" style="font-size:15px">${esc(r.title)}</div><div style="font-size:12px;opacity:.85">${r.mode==='diag'?`${(r.diagDone0||0)+r.i+1} / 18 · 푼 문제는 바로 저장돼요`:`${r.i+1} / ${r.list.length}`}</div></div>
     <div class="exclock j" id="bClock">${r.endsAt?'--:--':'0:00'}</div><button class="btn gray sm" onclick="bQuit()">${r.mode==='diag'?'💾 저장하고 나가기':'나가기'}</button></div>
     ${mock?`<div class="jump">${r.list.map((x,k)=>`<button class="${(r.ans[x.pid]??'')!==''?'done':''} ${k===r.i?'cur':''}" onclick="bGo(${k})">${k+1}</button>`).join('')}</div>`
-      :`<div class="prog" style="margin:10px 0 0"><i style="width:${(Object.keys(r.checked).length)/r.list.length*100}%"></i></div>`}
+      :`<div class="prog" style="margin:10px 0 0"><i style="width:${(Object.keys(r.checked).length)/r.list.length*100}%"></i></div>${bxRunHtml()}`}
     <div class="card bq">${mock?'':bFoe(p)}<div class="qhead"><span class="chip" style="--c:#636E72">${a.e} ${a.n}</span><span class="lvb" style="background:${B_LVC[p.level]}">L${p.level} ${B_LV[p.level]}</span>
       ${r.twin?.[p.pid]?`<span class="tag" style="background:#FFF3CD">${r.twinSame[p.pid]?'👯 쌍둥이 문제':'👯 비슷한 문제'}</span>`:''}${p.gen?'<span class="tag" style="background:#EFE5FA">🤖 AI 문제</span>':''}<span class="pts">${mock?'5점':`+${B_XP[p.level]} XP`}</span></div>
       <div class="qtext" style="font-size:18px">${p.q}</div>${p.fig?`<div class="fig">${p.fig}</div>`:''}
@@ -276,7 +277,7 @@ async function bCheck(){
   const mode = r.twin?.[p.pid] ? 'free' : r.mode==='daily' && bWrongs().some(w=>w.pid===p.pid) ? 'review' : r.mode;
   try{ await rpc('hq_bull_answer',{p_code:S.code,p_pid:p.pid,p_area:p.area,p_level:p.level,p_correct:ok,p_answer:String(v),p_ms:Date.now()-r.qt,p_hint:!!r.hint[p.pid],p_mode:mode});
     (B.data.logs=B.data.logs||[]).push([p.pid, ok?1:0, today(), mode, p.area, p.level, r.hint[p.pid]?1:0]);
-    r.rank = {...r.rank, [p.pid]:{from, to:rkNow().rank}}; cShow(p); if (ok) cLoadTickets().then(()=>cShow(p)); }
+    r.rank = {...r.rank, [p.pid]:{from, to:rkNow().rank}}; cShow(p); if (ok) cLoadTickets().then(()=>cShow(p)); bxLoad(); }
   catch(e){ toast('😥 기록하지 못했어요: '+e.message); }
 }
 async function bNext(){
@@ -299,7 +300,7 @@ async function bNext(){
     catch(e){ toast('😥 '+e.message); await bLoad(); }
   } else {
     modal(`<div class="bigemoji">${c/n>=0.7?'🎉':'💪'}</div><h3>${esc(r.title)} 끝!</h3><div class="bigscore j">${c}<small>/${n}</small></div><p class="muted">${bCheer(c/n)}</p>
-      <div class="row"><button class="btn" onclick="closeModal(true)">확인</button></div>`);
+      <div class="row"><button class="btn" onclick="closeModal()">확인</button></div>`);
     await bLoad();
   }
   bRender(); scrollTo(0,0);
